@@ -4,7 +4,7 @@
 **Institutional Theme:** Holy Angel University (HAU) inspired  
 **Primary Integration Target:** Canvas LMS  
 **Document Role:** Source of truth for DeepSeek-assisted development  
-**Status:** Phase 0 verified and documented; Phase 1 (Identity, Application Shell, and Core Administration) implemented
+**Status:** Phases 0–2 implemented: Identity/Application Shell (Phase 1) and Courses, Exams, and Lockdown Policy Configuration (Phase 2)
 
 ---
 
@@ -513,6 +513,63 @@ Example policy fields can include:
 - Monitoring enabled.
 - Authorized exit behavior.
 
+### Phase 2 Implementation Results
+
+**Completed features**
+
+- Course records (code, title, description, term) with admin management and
+  faculty instructor assignment; faculty are scoped to their assigned courses
+  via `CourseAccessService` (server-enforced).
+- Exam records with lifecycle `DRAFT → PUBLISHED → ARCHIVED`, publish/archive
+  actions, and a per-exam security policy.
+- Policy presets (`isPreset = true`) as reusable templates; selecting a preset
+  **copies** its fields into the exam's own policy so edits never mutate the
+  preset or other exams.
+- Server-side publish validation: policy required, course active,
+  `monitoringEnabled ⇒ webcamRequired`, and at least one lockdown/monitoring
+  control enabled. Validation returns a structured issue list.
+- HAU-themed Courses, Exams, and Policies pages (list/detail/create/edit) with
+  a shared policy form and exam status badges.
+
+**Technical decisions**
+
+- Courses are **admin-managed**; faculty manage exams/policies only within their
+  assigned courses (matches the spec's "assigned courses" model and prepares for
+  Canvas/SIS sync in Phase 4).
+- Presets are **copy-on-select** templates, never referenced by exams.
+- Policy fields: `restrictCopyPaste`, `restrictPrinting`,
+  `restrictExternalNavigation`, `restrictApplicationSwitching`,
+  `restrictScreenCapture`, `webcamRequired`, `monitoringEnabled`,
+  `authorizedExitBehavior` (`ALLOW | SUBMIT | BLOCK`).
+- New audit categories `COURSE`, `EXAM`, `POLICY`; every create/update/archive/
+  publish/instructor change is audited.
+
+**Configuration changes**
+
+- New Prisma migration `20250821120000_phase2_courses_exams` (tables `courses`,
+  `course_instructors`, `exams`, `exam_policies`; enums `ExamStatus`,
+  `ExitBehavior`; extended `AuditCategory`).
+- No new environment variables.
+
+**Discovered limitations / notes**
+
+- OS-level lockdown enforcement is still the desktop client's responsibility
+  (Phase 3); Phase 2 defines and validates the required policy only.
+- No Canvas course sync yet (Phase 4); courses are locally managed.
+- Policy fields are stored as booleans on a single `exam_policies` row; nested
+  per-control detail (e.g. allowed domains) is deferred.
+
+**Manual verification**
+
+1. Admin: create a course, create a policy preset, assign a faculty instructor.
+2. Faculty: sign in and confirm only assigned courses are visible; creating an
+   exam in an unassigned course returns 403.
+3. Faculty: create an exam using the preset; publish succeeds.
+4. Faculty: create an exam with no controls and confirm publish is blocked with
+   a structured issue list.
+
+**Status:** COMPLETE.
+
 ---
 
 ## Phase 3 — Secure Desktop Client Prototype
@@ -699,14 +756,16 @@ Added:
 
 # CURRENT NEXT ACTION
 
-Phase 0 and Phase 1 are complete. **Do not begin Phase 2** until explicitly
+Phases 0, 1, and 2 are complete. **Do not begin Phase 3** until explicitly
 instructed.
 
-When Phase 2 is requested:
+When Phase 3 is requested:
 
 1. Re-read this updated specification.
-2. Use the Phase 1 identity/RBAC/audit foundation as the input.
-3. Implement courses, exams, and lockdown policy configuration per Phase 2.
-4. Do not introduce unrelated UI styles; follow the HAU-inspired design system.
-5. Update this file (Phase 2 results) before proceeding further.
+2. Use the Phase 2 course/exam/policy model as the input (server policy
+   retrieval and exam-session launch build on it).
+3. Implement the secure desktop client prototype (Safe Exam Browser) per Phase 3;
+   do not fake OS-level controls in browser JavaScript.
+4. Keep the client decoupled from Canvas-specific logic.
+5. Update this file (Phase 3 results) before proceeding further.
 

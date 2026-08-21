@@ -1,5 +1,13 @@
-import type { AuditLog, User } from '@prisma/client';
-import type { AuditLogEntry, CurrentUser } from '@sep/types';
+import type { AuditLog, Course, Exam, ExamPolicy, User } from '@prisma/client';
+import type {
+  AuditLogEntry,
+  CourseDetail,
+  CourseSummary,
+  CurrentUser,
+  ExamDetail,
+  ExamPolicy as ExamPolicyDto,
+  ExamSummary,
+} from '@sep/types';
 
 /** Map a Prisma User to the client-safe shape (never exposes the password hash). */
 export function toCurrentUser(user: User): CurrentUser {
@@ -42,5 +50,92 @@ export function toAuditEntry(row: AuditLogWithActor): AuditLogEntry {
     summary: metadataSummary(row.metadata),
     ipAddress: row.ipAddress,
     createdAt: row.createdAt.toISOString(),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2 mappers
+// ---------------------------------------------------------------------------
+
+export function toPolicy(row: ExamPolicy): ExamPolicyDto {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    isPreset: row.isPreset,
+    restrictCopyPaste: row.restrictCopyPaste,
+    restrictPrinting: row.restrictPrinting,
+    restrictExternalNavigation: row.restrictExternalNavigation,
+    restrictApplicationSwitching: row.restrictApplicationSwitching,
+    restrictScreenCapture: row.restrictScreenCapture,
+    webcamRequired: row.webcamRequired,
+    monitoringEnabled: row.monitoringEnabled,
+    authorizedExitBehavior: row.authorizedExitBehavior,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+type CourseWithCounts = Course & {
+  _count: { instructors: number; exams: number };
+};
+
+type CourseWithInstructors = CourseWithCounts & {
+  instructors: { user: Pick<User, 'id' | 'fullName' | 'email'> }[];
+};
+
+export function toCourseSummary(row: CourseWithCounts): CourseSummary {
+  return {
+    id: row.id,
+    code: row.code,
+    title: row.title,
+    description: row.description,
+    term: row.term,
+    isActive: row.isActive,
+    instructorCount: row._count.instructors,
+    examCount: row._count.exams,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export function toCourseDetail(row: CourseWithInstructors): CourseDetail {
+  return {
+    ...toCourseSummary(row),
+    instructors: row.instructors.map((instructor) => ({
+      id: instructor.user.id,
+      fullName: instructor.user.fullName,
+      email: instructor.user.email,
+    })),
+  };
+}
+
+type ExamWithRelations = Exam & {
+  course: Pick<Course, 'code' | 'title'>;
+  policy: ExamPolicy | null;
+};
+
+export function toExamSummary(row: ExamWithRelations): ExamSummary {
+  return {
+    id: row.id,
+    courseId: row.courseId,
+    courseCode: row.course.code,
+    courseTitle: row.course.title,
+    title: row.title,
+    status: row.status,
+    startsAt: row.startsAt?.toISOString() ?? null,
+    endsAt: row.endsAt?.toISOString() ?? null,
+    durationMinutes: row.durationMinutes,
+    policyName: row.policy?.name ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export function toExamDetail(row: ExamWithRelations): ExamDetail {
+  return {
+    ...toExamSummary(row),
+    description: row.description,
+    policy: row.policy ? toPolicy(row.policy) : null,
   };
 }

@@ -5,8 +5,8 @@ with **Canvas LMS** via **LTI 1.3** and uses **Safe Exam Browser (SEB)** as the
 lockdown engine.
 
 > **Authoritative specification:** [`PROJECT_SPEC_SECURE_EXAM_PROCTORING.md`](./PROJECT_SPEC_SECURE_EXAM_PROCTORING.md).
-> Development proceeds one phase at a time. **Current phase: Phase 1 —
-> Identity, Application Shell, and Core Administration (complete).**
+> Development proceeds one phase at a time. **Current phase: Phase 2 —
+> Courses, Exams, and Lockdown Policy Configuration (complete).**
 
 ## Status
 
@@ -14,7 +14,7 @@ lockdown engine.
 |-------|-------|--------|
 | 0 | Foundation, Validation, and Architecture | ✅ Implemented |
 | 1 | Identity, Application Shell, and Core Administration | ✅ Implemented |
-| 2 | Courses, Exams, and Lockdown Policy Configuration | ⏳ Not started |
+| 2 | Courses, Exams, and Lockdown Policy Configuration | ✅ Implemented |
 | 3 | Secure Desktop Client Prototype | ⏳ Not started |
 | 4 | Canvas LMS Integration | ⏳ Not started |
 | 5 | Monitoring and Proctor Console | ⏳ Not started |
@@ -111,6 +111,20 @@ control, user administration, a settings shell, and an audit log.
 Key API routes: `POST /api/auth/login`, `POST /api/auth/logout`,
 `GET /api/auth/session`, `GET /api/auth/csrf`, `GET|POST /api/users`,
 `GET|PATCH /api/settings`, `GET /api/audit-logs`, `GET /api/dashboard`.
+
+## Phase 2 — Courses, exams, and lockdown policies
+
+- **Courses** are admin-managed with instructor assignment; faculty see only
+  their assigned courses.
+- **Exams** have a lifecycle (`DRAFT → PUBLISHED → ARCHIVED`) with server-side
+  publish validation (policy required, course active, monitoring ⇒ webcam, at
+  least one lockdown/monitoring control).
+- **Policy presets** are reusable templates; selecting one **copies** its fields
+  into the exam's own policy so per-exam edits never mutate the shared preset.
+
+Key API routes: `GET|POST /api/courses`, `PUT /api/courses/:id/instructors`,
+`GET|POST /api/exams`, `POST /api/exams/:id/publish|archive`,
+`GET|POST /api/policies`.
 
 ## Health endpoints
 

@@ -65,7 +65,15 @@ export interface AuthSessionResponse {
 // Audit (Phase 1)
 // ---------------------------------------------------------------------------
 
-export const AUDIT_CATEGORIES = ['AUTH', 'USER', 'SETTINGS', 'SYSTEM'] as const;
+export const AUDIT_CATEGORIES = [
+  'AUTH',
+  'USER',
+  'SETTINGS',
+  'SYSTEM',
+  'COURSE',
+  'EXAM',
+  'POLICY',
+] as const;
 
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
@@ -128,4 +136,113 @@ export interface DashboardSummary {
   totals: DashboardTotals | null;
   recentAudit: AuditLogEntry[];
   settings: AppSetting[];
+}
+
+// ---------------------------------------------------------------------------
+// Courses, exams, and lockdown policies (Phase 2)
+// ---------------------------------------------------------------------------
+
+export const EXAM_STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
+
+export type ExamStatus = (typeof EXAM_STATUSES)[number];
+
+export const EXAM_STATUS_LABELS: Record<ExamStatus, string> = {
+  DRAFT: 'Draft',
+  PUBLISHED: 'Published',
+  ARCHIVED: 'Archived',
+};
+
+export const EXIT_BEHAVIORS = ['ALLOW', 'SUBMIT', 'BLOCK'] as const;
+
+export type ExitBehavior = (typeof EXIT_BEHAVIORS)[number];
+
+export const EXIT_BEHAVIOR_LABELS: Record<ExitBehavior, string> = {
+  ALLOW: 'Allow exit',
+  SUBMIT: 'Require submission',
+  BLOCK: 'Block exit',
+};
+
+/** The configurable lockdown/monitoring fields of an exam policy. */
+export interface PolicyFields {
+  restrictCopyPaste: boolean;
+  restrictPrinting: boolean;
+  restrictExternalNavigation: boolean;
+  restrictApplicationSwitching: boolean;
+  restrictScreenCapture: boolean;
+  webcamRequired: boolean;
+  monitoringEnabled: boolean;
+  authorizedExitBehavior: ExitBehavior;
+}
+
+export const DEFAULT_POLICY_FIELDS: PolicyFields = {
+  restrictCopyPaste: false,
+  restrictPrinting: false,
+  restrictExternalNavigation: false,
+  restrictApplicationSwitching: false,
+  restrictScreenCapture: false,
+  webcamRequired: false,
+  monitoringEnabled: false,
+  authorizedExitBehavior: 'SUBMIT',
+};
+
+export interface ExamPolicy extends PolicyFields {
+  id: string;
+  name: string;
+  description: string | null;
+  isPreset: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CourseSummary {
+  id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  term: string | null;
+  isActive: boolean;
+  instructorCount: number;
+  examCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CourseInstructorRef {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+export interface CourseDetail extends CourseSummary {
+  instructors: CourseInstructorRef[];
+}
+
+export interface ExamSummary {
+  id: string;
+  courseId: string;
+  courseCode: string;
+  courseTitle: string;
+  title: string;
+  status: ExamStatus;
+  startsAt: string | null;
+  endsAt: string | null;
+  durationMinutes: number | null;
+  policyName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExamDetail extends ExamSummary {
+  description: string | null;
+  policy: ExamPolicy | null;
+}
+
+export interface PublishValidationIssue {
+  code: string;
+  message: string;
+}
+
+export interface PublishValidationResult {
+  valid: boolean;
+  issues: PublishValidationIssue[];
 }

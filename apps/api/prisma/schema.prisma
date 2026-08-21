@@ -3,6 +3,7 @@
 // Phase 0: datasource + generator only (health/connectivity verification).
 // Phase 1: identity model (users, sessions, audit, settings) for the
 //          authentication, RBAC, and core-administration foundation.
+// Phase 2: courses, instructor assignment, exams, and lockdown policies.
 //
 // When entities are added, create migrations with:
 //     npm run prisma:migrate -w @sep/api
@@ -32,6 +33,21 @@ enum AuditCategory {
   USER
   SETTINGS
   SYSTEM
+  COURSE
+  EXAM
+  POLICY
+}
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ExitBehavior {
+  ALLOW
+  SUBMIT
+  BLOCK
 }
 
 // ---------------------------------------------------------------------------
@@ -48,9 +64,10 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  sessions         Session[]
-  auditLogs        AuditLog[]
-  settingsChanged  AppSetting[] @relation("SettingUpdater")
+  sessions           Session[]
+  auditLogs          AuditLog[]
+  settingsChanged    AppSetting[] @relation("SettingUpdater")
+  courseInstructors  CourseInstructor[]
 
   @@map("users")
 }
@@ -106,4 +123,83 @@ model AppSetting {
   updatedAt   DateTime @updatedAt
 
   @@map("app_settings")
+}
+
+// ---------------------------------------------------------------------------
+// Courses and instructor assignment (Phase 2)
+// ---------------------------------------------------------------------------
+
+model Course {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  title       String
+  description String?
+  term        String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  instructors CourseInstructor[]
+  exams       Exam[]
+
+  @@map("courses")
+}
+
+model CourseInstructor {
+  id        String   @id @default(cuid())
+  courseId  String
+  userId    String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([courseId, userId])
+  @@index([userId])
+  @@map("course_instructors")
+}
+
+// ---------------------------------------------------------------------------
+// Exams and lockdown policies (Phase 2)
+// ---------------------------------------------------------------------------
+
+model Exam {
+  id              String      @id @default(cuid())
+  courseId        String
+  course          Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?
+  status          ExamStatus  @default(DRAFT)
+  policyId        String?
+  policy          ExamPolicy? @relation(fields: [policyId], references: [id], onDelete: SetNull)
+  startsAt        DateTime?
+  endsAt          DateTime?
+  durationMinutes Int?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([courseId])
+  @@index([status])
+  @@map("exams")
+}
+
+model ExamPolicy {
+  id                           String       @id @default(cuid())
+  name                         String
+  description                  String?
+  isPreset                     Boolean      @default(false)
+  restrictCopyPaste            Boolean      @default(false)
+  restrictPrinting             Boolean      @default(false)
+  restrictExternalNavigation   Boolean      @default(false)
+  restrictApplicationSwitching Boolean      @default(false)
+  restrictScreenCapture        Boolean      @default(false)
+  webcamRequired               Boolean      @default(false)
+  monitoringEnabled            Boolean      @default(false)
+  authorizedExitBehavior       ExitBehavior @default(SUBMIT)
+  createdAt                    DateTime     @default(now())
+  updatedAt                    DateTime     @updatedAt
+
+  exams Exam[]
+
+  @@index([isPreset])
+  @@map("exam_policies")
 }

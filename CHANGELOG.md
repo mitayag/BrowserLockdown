@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here.
 
+## [0.3.0] — Phase 2 (Courses, Exams, and Lockdown Policy Configuration)
+
+### Added
+
+- Courses (`courses`, `course_instructors`) with admin management and faculty
+  instructor assignment; server-side course scoping via `CourseAccessService`.
+- Exams (`exams`) with lifecycle `DRAFT/PUBLISHED/ARCHIVED`, publish/archive
+  actions, and server-side publish validation.
+- Lockdown/monitoring policies (`exam_policies`) with reusable presets copied
+  into per-exam policies.
+- Prisma migration `20250821120000_phase2_courses_exams`.
+- API: courses, exams (incl. publish/archive), and policy-preset endpoints with
+  role-scoped authorization and audit events.
+- Web: Courses/Exams/Policies pages, exam form + policy form components, exam
+  status badges, and extended sidebar navigation.
+- API unit tests for courses, policies, and exams (32 tests total).
+
 ## [0.2.0] — Phase 1 (Identity, Application Shell, and Core Administration)
 
 ### Added

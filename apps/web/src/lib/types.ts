@@ -82,3 +82,105 @@ export interface DashboardSummary {
   recentAudit: AuditLogEntry[];
   settings: AppSetting[];
 }
+
+// ---------------------------------------------------------------------------
+// Courses, exams, and lockdown policies (Phase 2)
+// ---------------------------------------------------------------------------
+
+export const EXAM_STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
+export type ExamStatus = (typeof EXAM_STATUSES)[number];
+
+export const EXAM_STATUS_LABELS: Record<ExamStatus, string> = {
+  DRAFT: 'Draft',
+  PUBLISHED: 'Published',
+  ARCHIVED: 'Archived',
+};
+
+export const EXIT_BEHAVIORS = ['ALLOW', 'SUBMIT', 'BLOCK'] as const;
+export type ExitBehavior = (typeof EXIT_BEHAVIORS)[number];
+
+export const EXIT_BEHAVIOR_LABELS: Record<ExitBehavior, string> = {
+  ALLOW: 'Allow exit',
+  SUBMIT: 'Require submission',
+  BLOCK: 'Block exit',
+};
+
+export interface PolicyFields {
+  restrictCopyPaste: boolean;
+  restrictPrinting: boolean;
+  restrictExternalNavigation: boolean;
+  restrictApplicationSwitching: boolean;
+  restrictScreenCapture: boolean;
+  webcamRequired: boolean;
+  monitoringEnabled: boolean;
+  authorizedExitBehavior: ExitBehavior;
+}
+
+export interface ExamPolicy extends PolicyFields {
+  id: string;
+  name: string;
+  description: string | null;
+  isPreset: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CourseSummary {
+  id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  term: string | null;
+  isActive: boolean;
+  instructorCount: number;
+  examCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CourseInstructorRef {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+export interface CourseDetail extends CourseSummary {
+  instructors: CourseInstructorRef[];
+}
+
+export interface CourseSelectOption {
+  id: string;
+  code: string;
+  title: string;
+}
+
+export interface ExamSummary {
+  id: string;
+  courseId: string;
+  courseCode: string;
+  courseTitle: string;
+  title: string;
+  status: ExamStatus;
+  startsAt: string | null;
+  endsAt: string | null;
+  durationMinutes: number | null;
+  policyName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExamDetail extends ExamSummary {
+  description: string | null;
+  policy: ExamPolicy | null;
+}
+
+export interface PublishValidationIssue {
+  code: string;
+  message: string;
+}
+
+export interface PublishValidationResult {
+  valid: boolean;
+  issues: PublishValidationIssue[];
+}
+

@@ -5,8 +5,11 @@ import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { AllExceptionsFilter } from './common/exceptions.filter';
 import { ConfigModule } from './config/config.module';
+import { CoursesModule } from './courses/courses.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ExamsModule } from './exams/exams.module';
 import { HealthModule } from './health/health.module';
+import { PoliciesModule } from './policies/policies.module';
 import { MinioModule } from './minio/minio.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
@@ -23,6 +26,9 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     UsersModule,
     SettingsModule,
+    CoursesModule,
+    PoliciesModule,
+    ExamsModule,
     DashboardModule,
     HealthModule,
     // Default rate limit; the login route tightens this via @Throttle.

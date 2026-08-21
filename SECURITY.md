@@ -21,6 +21,12 @@ This is a security-sensitive application. Security is the top priority
 - **Security headers** — `helmet` enabled on the API.
 - **Audit log** — auth, user, settings, and system events are recorded;
   audit-write failures never break the triggering operation.
+- **Course-level authorization** (Phase 2) — `CourseAccessService` scopes
+  faculty to their assigned courses; exam/policy access is enforced server-side
+  regardless of the frontend navigation.
+- **Exam publish validation** (Phase 2) — a server-side gate rejects publishing
+  without a policy, on an inactive course, with monitoring enabled but no
+  required webcam, or with no lockdown/monitoring controls.
 - **Bootstrap administrator** — created only when no admin exists, from
   environment variables; production requires explicit credentials.
 - **Containers run as non-root** (`USER node`) in the `api`, `web`, and `worker`

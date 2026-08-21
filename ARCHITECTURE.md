@@ -41,6 +41,20 @@ document is updated as phases are implemented.
 - **Web ↔ API** — the Next.js server proxies `/api/*` to the NestJS API
   (`API_URL`), so the browser uses a single origin for clean cookie handling.
 
+### Courses, exams, and lockdown policies (Phase 2)
+
+- **Courses** (`courses`, `course_instructors`) are admin-managed; faculty are
+  assigned as instructors and scoped to their courses via `CourseAccessService`.
+- **Exams** (`exams`) have a lifecycle (`DRAFT/PUBLISHED/ARCHIVED`) and reference
+  one `ExamPolicy`.
+- **Policies** (`exam_policies`) hold lockdown/monitoring fields; presets
+  (`isPreset = true`) are templates **copied** into an exam's own policy on
+  selection — presets are never referenced by exams, so edits to a preset never
+  affect published exams.
+- **Publish validation** runs server-side in `ExamsService.publish`: policy
+  required, course active, monitoring ⇒ webcam, and at least one
+  lockdown/monitoring control enabled.
+
 ## Shared packages
 
 - `@sep/types` — shared TypeScript types

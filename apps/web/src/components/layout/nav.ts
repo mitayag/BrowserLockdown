@@ -19,6 +19,14 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [{ href: '/dashboard', label: 'Dashboard', roles: ALL }],
   },
   {
+    title: 'Academics',
+    items: [
+      { href: '/courses', label: 'Courses', roles: ['ADMIN', 'FACULTY'] },
+      { href: '/exams', label: 'Exams', roles: ['ADMIN', 'FACULTY'] },
+      { href: '/policies', label: 'Policies', roles: ['ADMIN', 'FACULTY'] },
+    ],
+  },
+  {
     title: 'Account',
     items: [{ href: '/profile', label: 'My Profile', roles: ALL }],
   },
@@ -33,8 +41,6 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     title: 'Coming soon',
     items: [
-      { href: '#', label: 'Courses', roles: ALL, disabled: true },
-      { href: '#', label: 'Exams', roles: ALL, disabled: true },
       {
         href: '#',
         label: 'Monitoring',

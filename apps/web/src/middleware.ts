@@ -1,7 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { AUTH_COOKIE_NAME } from '@/lib/constants';
 
-const PROTECTED_PREFIXES = ['/dashboard', '/admin', '/profile'];
+const PROTECTED_PREFIXES = [
+  '/dashboard',
+  '/admin',
+  '/profile',
+  '/courses',
+  '/exams',
+  '/policies',
+];
 
 function isProtected(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(
@@ -35,5 +42,13 @@ export function middleware(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/admin/:path*', '/profile/:path*', '/login'],
+  matcher: [
+    '/dashboard/:path*',
+    '/admin/:path*',
+    '/profile/:path*',
+    '/courses/:path*',
+    '/exams/:path*',
+    '/policies/:path*',
+    '/login',
+  ],
 };
