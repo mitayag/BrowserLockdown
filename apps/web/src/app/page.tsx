@@ -1,52 +1,37 @@
-interface ServiceEntry {
-  name: string;
-  url: string;
-}
-
-const SERVICES: ServiceEntry[] = [
-  { name: 'Web (this application)', url: 'http://localhost:3002' },
-  { name: 'API health endpoint', url: 'http://localhost:4000/api/health' },
-  { name: 'MinIO Console', url: 'http://localhost:9001' },
-];
+import Link from 'next/link';
+import { BrandLockup } from '@/components/layout/logo';
 
 export default function HomePage(): React.ReactElement {
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-16">
-      <header className="mb-10">
-        <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-          Development environment
-        </span>
-        <h1 className="mt-4 text-4xl font-bold tracking-tight text-slate-900">
-          Secure Exam &amp; Proctoring Platform
-        </h1>
-        <p className="mt-3 text-lg text-slate-600">
-          A secure examination and remote proctoring platform that integrates
-          with Canvas LMS (LTI 1.3) and Safe Exam Browser.
-        </p>
-      </header>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-6 py-16 text-center">
+      <BrandLockup />
 
-      <section>
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Services
-        </h2>
-        <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
-          {SERVICES.map((service) => (
-            <li
-              key={service.name}
-              className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <span className="font-medium text-slate-800">{service.name}</span>
-              <code className="text-sm text-slate-500">{service.url}</code>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <h1 className="mt-8 max-w-2xl text-3xl font-semibold tracking-tight text-slate-900 text-balance">
+        Secure examination and remote proctoring for the institution
+      </h1>
+      <p className="mt-3 max-w-xl text-slate-600">
+        BrowserLockdown integrates with Canvas LMS and Safe Exam Browser to
+        deliver protected assessments with monitoring and review.
+      </p>
 
-      <footer className="mt-10 text-sm text-slate-500">
-        Phase 0 &mdash; Repository and Development Environment. See{' '}
-        <code className="rounded bg-slate-100 px-1 py-0.5">README.md</code> for
-        setup and verification steps.
-      </footer>
+      <div className="mt-8 flex items-center gap-3">
+        <Link
+          href="/login"
+          className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-700 px-5 text-sm font-medium text-white transition-colors hover:bg-brand-800"
+        >
+          Sign in
+        </Link>
+        <a
+          href="/api/health"
+          className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+        >
+          Service status
+        </a>
+      </div>
+
+      <p className="mt-10 text-xs text-slate-400">
+        Authorized use only. Activity on this system is monitored and logged.
+      </p>
     </main>
   );
 }

@@ -14,17 +14,32 @@ document is updated as phases are implemented.
 4. **Privacy by design** — minimal collection, access controls, audit logs,
    configurable retention, and deletion.
 
-## Components (Phase 0)
+## Components (Phase 1)
 
 | Component | Technology | Responsibility |
 |-----------|-----------|----------------|
-| `apps/web` | Next.js, React, TypeScript, Tailwind | Instructor/admin/student UI |
-| `apps/api` | NestJS, TypeScript, Prisma | REST API, LTI endpoints, business logic |
+| `apps/web` | Next.js, React, TypeScript, Tailwind | Instructor/admin/student UI (HAU-inspired shell) |
+| `apps/api` | NestJS, TypeScript, Prisma | REST API, authentication/RBAC, business logic |
 | `apps/worker` | BullMQ, ioredis | Background jobs (later: recording assembly, analysis) |
-| `mariadb` | MariaDB 11 | Relational store (source of truth for platform metadata) |
+| `mariadb` | MariaDB 11 | Relational store (users, sessions, audit, settings, metadata) |
 | `redis` | Redis 7 | Cache + BullMQ queue |
 | `minio` | MinIO | S3-compatible object storage for recordings |
 | `nginx` | Nginx | Reverse proxy (optional local integration) |
+
+### Identity and security (Phase 1)
+
+- **Password hashing** — Node built-in scrypt (no native deps), self-describing
+  `scrypt$N$r$p$salt$hash` format, timing-safe comparison.
+- **Sessions** — opaque 256-bit tokens; only their SHA-256 hash is stored in
+  MariaDB, delivered as an httpOnly `sid` cookie with configurable TTL.
+- **CSRF** — double-submit cookie (`xsrf-token`) echoed in the `x-csrf-token`
+  header; enforced by the global `AuthGuard` on all state-changing requests.
+- **RBAC** — `AuthGuard` (authentication) then `RolesGuard` (`@Roles()` metadata),
+  both registered globally. Roles: `ADMIN`, `FACULTY`, `PROCTOR`, `STUDENT`.
+- **Audit** — `AuditLog` records auth, user, settings, and system events;
+  failures never break the triggering operation.
+- **Web ↔ API** — the Next.js server proxies `/api/*` to the NestJS API
+  (`API_URL`), so the browser uses a single origin for clean cookie handling.
 
 ## Shared packages
 
@@ -49,8 +64,15 @@ local-development defaults. In Docker Compose, internal hostnames (`mariadb`,
 
 ## Future phases
 
-Later phases add LTI 1.3 (Phase 2), course/exam management (Phase 3), SEB
-configuration (Phase 4), pre-exam checks (Phase 5), recording (Phase 6),
-events (Phase 7), review (Phase 8), detection (Phase 9), reporting/admin
-(Phase 10), and hardening (Phase 11). The AI/computer-vision service runs as a
-separate worker/service and is not part of Phase 0.
+Phase numbering follows the project specification:
+
+- **Phase 2** — Courses, Exams, and Lockdown Policy Configuration
+- **Phase 3** — Secure Desktop Client Prototype (Safe Exam Browser configuration)
+- **Phase 4** — Canvas LMS Integration (LTI 1.3)
+- **Phase 5** — Monitoring and Proctor Console
+- **Phase 6** — Incident Review, Reports, and Audit
+- **Phase 7** — Hardening, Testing, and Controlled Pilot
+- **Phase 8** — Production Deployment and Operations
+
+The AI/computer-vision service (if approved) runs as a separate worker/service
+and is not part of the current phases.

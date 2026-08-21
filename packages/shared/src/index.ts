@@ -16,3 +16,18 @@ export const QUEUE_NAMES = {
 } as const;
 
 export const DEFAULT_BUCKET = 'recordings';
+
+/**
+ * Authentication/session cookie name. httpOnly + SameSite; carries the opaque
+ * session token issued at login.
+ */
+export const AUTH_COOKIE_NAME = 'sid';
+
+/**
+ * CSRF token cookie name. Deliberately NOT httpOnly so the SPA can read it and
+ * echo it back in the `x-csrf-token` request header (double-submit pattern).
+ */
+export const CSRF_COOKIE_NAME = 'xsrf-token';
+
+/** Request header that carries the CSRF token on state-changing requests. */
+export const CSRF_HEADER_NAME = 'x-csrf-token';

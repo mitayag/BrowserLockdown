@@ -3,26 +3,41 @@
 This is a security-sensitive application. Security is the top priority
 (see the project specification, §18 and §34).
 
-## Current posture (Phase 0)
+## Current posture (Phase 1)
 
 - **No secrets in source control.** All credentials come from environment
   variables; `.env` is git-ignored and `.env.example` contains placeholders only.
+- **Password hashing** — Node built-in scrypt with per-user random salt and
+  timing-safe comparison; no native password-hashing dependencies.
+- **Sessions** — opaque 256-bit tokens, SHA-256-hashed in the database,
+  httpOnly + SameSite cookies with configurable TTL; `Secure` flag in production.
+- **CSRF protection** — double-submit token (`xsrf-token` cookie + header)
+  enforced on every state-changing request by the global `AuthGuard`.
+- **Server-side RBAC** — `AuthGuard` + `RolesGuard` enforce authentication and
+  role checks on the API, independent of the frontend navigation.
+- **Input validation** — global `ValidationPipe` with whitelist + reject-unknown
+  (e.g. an injected `isAdmin` field is rejected with 400).
+- **Rate limiting** — `@nestjs/throttler` on the login endpoint (10/min/IP).
+- **Security headers** — `helmet` enabled on the API.
+- **Audit log** — auth, user, settings, and system events are recorded;
+  audit-write failures never break the triggering operation.
+- **Bootstrap administrator** — created only when no admin exists, from
+  environment variables; production requires explicit credentials.
 - **Containers run as non-root** (`USER node`) in the `api`, `web`, and `worker`
   runtime images.
 - **Health endpoints leak no secrets**: error messages are sanitized to the
   message only, and dependency hostnames/credentials are never echoed.
 - **No public object-storage URLs**: MinIO is not exposed publicly; Phase 0 only
   verifies connectivity and bootstraps a private bucket.
-- **Structured logging**: the API logs connection state without sensitive data.
+- **Structured logging** — the API logs connection state and server errors
+  without passwords, tokens, or unnecessary private data.
 
 ## Planned (later phases)
 
-- LTI 1.3 JWT/nonce/state validation (Phase 2)
-- Role-based access control and admin bootstrap (Phase 1)
-- Secure cookies, CSRF protection, rate limiting, schema validation (Phase 1+)
-- Signed playback URLs and private buckets (Phase 6)
+- LTI 1.3 JWT/nonce/state validation (Phase 4)
+- Signed playback URLs and private buckets (Phase 5/6)
 - Threat modeling, dependency scanning, and authorization/upload/replay tests
-  (Phase 11)
+  (Phase 7)
 
 ## Reporting a vulnerability
 

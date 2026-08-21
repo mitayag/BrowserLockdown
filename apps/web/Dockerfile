@@ -6,6 +6,10 @@
 # ---------------------------------------------------------------------------
 FROM node:22-alpine AS build
 WORKDIR /app
+# The Next.js server proxies /api/* to this origin at build time; inside the
+# Compose network the API is reachable as `http://api:4000`.
+ARG API_URL=http://api:4000
+ENV API_URL=${API_URL}
 COPY package.json package-lock.json ./
 COPY apps apps
 COPY packages packages

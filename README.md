@@ -5,16 +5,22 @@ with **Canvas LMS** via **LTI 1.3** and uses **Safe Exam Browser (SEB)** as the
 lockdown engine.
 
 > **Authoritative specification:** [`PROJECT_SPEC_SECURE_EXAM_PROCTORING.md`](./PROJECT_SPEC_SECURE_EXAM_PROCTORING.md).
-> Development proceeds one phase at a time. **Current phase: Phase 0 — Repository
-> and Development Environment.**
+> Development proceeds one phase at a time. **Current phase: Phase 1 —
+> Identity, Application Shell, and Core Administration (complete).**
 
 ## Status
 
 | Phase | Title | Status |
 |-------|-------|--------|
-| 0 | Repository and Development Environment | ✅ Implemented |
-| 1 | Core Authentication and User Model | ⏳ Not started |
-| 2+ | LTI, exams, SEB, recording, detection, … | ⏳ Not started |
+| 0 | Foundation, Validation, and Architecture | ✅ Implemented |
+| 1 | Identity, Application Shell, and Core Administration | ✅ Implemented |
+| 2 | Courses, Exams, and Lockdown Policy Configuration | ⏳ Not started |
+| 3 | Secure Desktop Client Prototype | ⏳ Not started |
+| 4 | Canvas LMS Integration | ⏳ Not started |
+| 5 | Monitoring and Proctor Console | ⏳ Not started |
+| 6 | Incident Review, Reports, and Audit | ⏳ Not started |
+| 7 | Hardening, Testing, and Controlled Pilot | ⏳ Not started |
+| 8 | Production Deployment and Operations | ⏳ Not started |
 
 ## Architecture
 
@@ -88,6 +94,23 @@ docker compose up --build
 # 4. (Optional) start the reverse proxy on http://localhost:8080
 docker compose --profile proxy up -d
 ```
+
+## Phase 1 — Authentication and administration
+
+Phase 1 adds an HAU-inspired application shell, sign-in, role-based access
+control, user administration, a settings shell, and an audit log.
+
+- **Roles:** `ADMIN`, `FACULTY`, `PROCTOR`, `STUDENT` (server-enforced).
+- **Authentication:** local email + password (scrypt-hashed), opaque
+  database-backed sessions, httpOnly `sid` cookie, double-submit CSRF token.
+- **Admin bootstrap:** on first start, if no `ADMIN` exists, the API creates one
+  from `ADMIN_EMAIL` / `ADMIN_FULL_NAME` / `ADMIN_PASSWORD` (see `.env.example`).
+- **Web portal:** sign in at <http://localhost:3002/login>; administrators can
+  manage users, settings, and the audit log from the dashboard.
+
+Key API routes: `POST /api/auth/login`, `POST /api/auth/logout`,
+`GET /api/auth/session`, `GET /api/auth/csrf`, `GET|POST /api/users`,
+`GET|PATCH /api/settings`, `GET /api/audit-logs`, `GET /api/dashboard`.
 
 ## Health endpoints
 

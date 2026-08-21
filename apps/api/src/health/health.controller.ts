@@ -1,7 +1,11 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { HealthResponse } from '@sep/types';
+import { Public } from '../auth/decorators/public.decorator';
 import { HealthService } from './health.service';
 
+// Health/liveness endpoints remain public: they are used by container
+// orchestration and load balancers without authentication.
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly health: HealthService) {}

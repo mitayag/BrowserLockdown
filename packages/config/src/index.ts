@@ -25,6 +25,16 @@ export interface AppConfig {
   databaseUrl: string;
   redisUrl: string;
   minio: MinioConfig;
+  /** Web application origin (used for redirects/CORS in later phases). */
+  webUrl: string;
+  /** Authentication session lifetime in hours. */
+  sessionTtlHours: number;
+  /** Bootstrap administrator credentials (used only when no admin exists). */
+  adminEmail: string;
+  adminFullName: string;
+  adminPassword: string;
+  /** Whether authentication cookies carry the `Secure` flag. */
+  cookieSecure: boolean;
 }
 
 const DEFAULT_DATABASE_URL =
@@ -36,10 +46,34 @@ function toPort(value: string | undefined, fallback: number): number {
   return Number.isNaN(parsed) ? fallback : parsed;
 }
 
+function toNumber(
+  value: string | undefined,
+  fallback: number,
+  min = 1,
+): number {
+  const parsed = Number.parseInt(value ?? '', 10);
+  if (Number.isNaN(parsed) || parsed < min) {
+    return fallback;
+  }
+  return parsed;
+}
+
+function toBoolean(value: string | undefined): boolean {
+  return (value ?? '').toLowerCase() === 'true';
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const appEnv = env.APP_ENV ?? 'development';
+  // Sessions/cookies are only marked Secure over HTTPS. In local development
+  // the stack runs over plain HTTP, so Secure would make the cookie unusable.
+  const cookieSecure =
+    env.COOKIE_SECURE === undefined
+      ? appEnv === 'production'
+      : toBoolean(env.COOKIE_SECURE);
+
   return {
     appName: env.APP_NAME ?? 'secure-exam-platform',
-    appEnv: env.APP_ENV ?? 'development',
+    appEnv,
     appVersion: env.APP_VERSION ?? '0.1.0',
     port: toPort(env.PORT, 4000),
     corsOrigin: env.CORS_ORIGIN ?? '*',
@@ -54,5 +88,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       secretKey: env.MINIO_SECRET_KEY ?? 'minioadmin',
       bucket: env.MINIO_BUCKET ?? 'recordings',
     },
+    webUrl: env.WEB_URL ?? 'http://localhost:3002',
+    sessionTtlHours: toNumber(env.SESSION_TTL_HOURS, 12),
+    adminEmail: env.ADMIN_EMAIL ?? '',
+    adminFullName: env.ADMIN_FULL_NAME ?? 'System Administrator',
+    adminPassword: env.ADMIN_PASSWORD ?? '',
+    cookieSecure,
   };
 }

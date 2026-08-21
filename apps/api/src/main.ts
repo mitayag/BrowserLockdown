@@ -1,7 +1,10 @@
 import 'reflect-metadata';
-import { Logger } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { AllExceptionsFilter } from './common/exceptions.filter';
 import { ConfigService } from './config/config.service';
 
 async function bootstrap(): Promise<void> {
@@ -9,6 +12,8 @@ async function bootstrap(): Promise<void> {
   const config = app.get(ConfigService);
 
   app.setGlobalPrefix('api');
+  app.use(helmet());
+  app.use(cookieParser());
   app.enableCors({
     origin:
       config.config.corsOrigin === '*'
@@ -16,6 +21,16 @@ async function bootstrap(): Promise<void> {
         : config.config.corsOrigin.split(','),
     credentials: true,
   });
+
+  // Strict input validation: strip unknown fields and reject extra properties.
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+  app.useGlobalFilters(new AllExceptionsFilter());
   app.enableShutdownHooks();
 
   await app.listen(config.config.port, '0.0.0.0');
