@@ -1,0 +1,25 @@
+{
+  "name": "secure-exam-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Secure examination and remote proctoring platform (Canvas LTI 1.3 + Safe Exam Browser)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build:packages": "npm run build -w @sep/types && npm run build -w @sep/config && npm run build -w @sep/shared",
+    "build:api": "npm run build -w @sep/api",
+    "build:web": "npm run build -w @sep/web",
+    "build:worker": "npm run build -w @sep/worker",
+    "build": "npm run build:packages && npm run build:api && npm run build:web && npm run build:worker",
+    "test": "npm run build:packages && npm run test -w @sep/api",
+    "typecheck": "npm run build:packages && npm run typecheck -w @sep/api && npm run typecheck -w @sep/worker"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

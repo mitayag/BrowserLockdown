@@ -1,0 +1,167 @@
+# Secure Exam & Proctoring Platform
+
+A web-based secure examination and remote proctoring platform that integrates
+with **Canvas LMS** via **LTI 1.3** and uses **Safe Exam Browser (SEB)** as the
+lockdown engine.
+
+> **Authoritative specification:** [`PROJECT_SPEC_SECURE_EXAM_PROCTORING.md`](./PROJECT_SPEC_SECURE_EXAM_PROCTORING.md).
+> Development proceeds one phase at a time. **Current phase: Phase 0 — Repository
+> and Development Environment.**
+
+## Status
+
+| Phase | Title | Status |
+|-------|-------|--------|
+| 0 | Repository and Development Environment | ✅ Implemented |
+| 1 | Core Authentication and User Model | ⏳ Not started |
+| 2+ | LTI, exams, SEB, recording, detection, … | ⏳ Not started |
+
+## Architecture
+
+```
+Canvas LMS ──LTI 1.3──▶ Secure Exam & Proctoring Platform
+                            │
+        ┌───────────┬───────┴─────────┬──────────────┐
+        ▼           ▼                 ▼              ▼
+     web (Next)  api (Nest)      worker (BullMQ)   nginx (optional)
+        │           │                 │
+        └───────────┴─────────────────┘
+                    │
+        ┌───────────┼───────────┐
+        ▼           ▼           ▼
+     MariaDB      Redis       MinIO/S3
+```
+
+See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for details.
+
+## Repository structure
+
+```
+├── apps/
+│   ├── web/      # Next.js + React + TypeScript + Tailwind frontend
+│   ├── api/      # NestJS + TypeScript backend (Prisma ORM)
+│   └── worker/   # BullMQ background worker
+├── packages/
+│   ├── shared/   # shared constants (@sep/shared)
+│   ├── types/    # shared types (@sep/types)
+│   └── config/   # environment config loader (@sep/config)
+├── infrastructure/
+│   ├── nginx/    # reverse proxy config (optional)
+│   └── scripts/  # helper scripts
+├── docs/         # phase-specific docs
+├── docker-compose.yml
+├── .env.example
+└── README.md
+```
+
+## Prerequisites
+
+- Docker Engine 24+ with Docker Compose v2
+- Node.js 20+ and npm 10+ (only needed for local, non-Docker development)
+
+## Services and ports
+
+| Service  | Image                 | Host port | Container port | Purpose                    |
+|----------|-----------------------|-----------|----------------|----------------------------|
+| `web`    | (built, Next.js)      | **3002**  | 3000           | Frontend UI                |
+| `api`    | (built, NestJS)       | 4000      | 4000           | Backend REST API           |
+| `worker` | (built, BullMQ)       | —         | —              | Background job processing  |
+| `mariadb`| `mariadb:11.4`        | 3306      | 3306           | Relational database        |
+| `redis`  | `redis:7.4-alpine`    | 6379      | 6379           | Cache / queue (BullMQ)     |
+| `minio`  | `minio/minio:latest`  | 9000/9001 | 9000/9001     | Object storage + console   |
+| `nginx`  | `nginx:1.27-alpine`   | 8080      | 80             | Reverse proxy *(optional)* |
+
+> The frontend uses host port **3002** because ports 3000/3001 are commonly
+> occupied by other local projects. Adjust `WEB_PORT` in `.env` if needed.
+
+## Quick start (Docker Compose)
+
+```bash
+# 1. Create your local environment file (git-ignored)
+cp .env.example .env
+
+# 2. (Optional) edit .env to set stronger local passwords
+
+# 3. Build and start everything
+docker compose up --build
+
+# 4. (Optional) start the reverse proxy on http://localhost:8080
+docker compose --profile proxy up -d
+```
+
+## Health endpoints
+
+| Endpoint | Service | Description |
+|----------|---------|-------------|
+| `GET /api/health` | API | Full status: `database`, `redis`, `minio` checks. 200 when all up, 503 when degraded. |
+| `GET /api/health/live` | API | Liveness: always 200 while the process runs. |
+| `GET /api/health` | Web | Frontend status (200). |
+
+Example full health response:
+
+```json
+{
+  "status": "ok",
+  "service": "secure-exam-platform",
+  "version": "0.1.0",
+  "timestamp": "2025-01-01T00:00:00.000Z",
+  "uptimeSeconds": 42,
+  "checks": {
+    "database": { "status": "up", "latencyMs": 2 },
+    "redis": { "status": "up", "latencyMs": 1 },
+    "minio": { "status": "up", "latencyMs": 6 }
+  }
+}
+```
+
+## Verification checklist (Phase 0 acceptance)
+
+1. `docker compose up --build` starts all services.
+2. Frontend opens at <http://localhost:3002>.
+3. Backend health endpoint works: `curl http://localhost:4000/api/health`.
+4. Backend connects to MariaDB (see `checks.database` → `up`).
+5. Redis connectivity works (`checks.redis` → `up`).
+6. MinIO connectivity works (`checks.minio` → `up`; console at
+   <http://localhost:9001>).
+
+Run the bundled smoke script:
+
+```bash
+./infrastructure/scripts/check-services.sh
+```
+
+## Local development (without Docker)
+
+```bash
+npm install                 # install all workspaces
+npm run build:packages      # build shared packages
+npm run prisma:generate -w @sep/api   # generate the Prisma client
+npm run build -w @sep/api   # build the API
+
+# In separate terminals:
+npm run start:dev -w @sep/api    # API on :4000 (needs MariaDB/Redis/MinIO running)
+npm run dev -w @sep/web          # Next.js dev server on :3000
+npm run dev -w @sep/worker       # worker (needs Redis)
+```
+
+> For local development the `.env` values point at `localhost`; start the
+> infrastructure services with `docker compose up -d mariadb redis minio`.
+
+## Tests
+
+```bash
+npm test          # builds shared packages + runs the API unit tests
+```
+
+## Environment variables
+
+All configuration is documented in [`.env.example`](./.env.example). Secrets are
+never committed; provide them via environment variables or a secret manager.
+
+## Governance documents
+
+- [`SECURITY.md`](./SECURITY.md) — security posture and reporting
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — high-level architecture
+- [`PRIVACY.md`](./PRIVACY.md) — privacy principles
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md) — development workflow
+- [`CHANGELOG.md`](./CHANGELOG.md) — change history

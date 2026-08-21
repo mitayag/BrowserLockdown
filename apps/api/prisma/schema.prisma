@@ -1,0 +1,18 @@
+// Secure Exam & Proctoring Platform — Prisma schema.
+//
+// Phase 0 scope: datasource + generator only, used to verify MariaDB
+// connectivity from the health endpoint. Domain entities (institutions,
+// users, exams, sessions, events, review, etc.) are introduced in later
+// phases with their own migrations.
+//
+// When entities are added, create migrations with:
+//     npm run prisma:migrate -w @sep/api
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}

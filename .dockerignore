@@ -1,0 +1,17 @@
+.git
+.gitignore
+node_modules
+**/node_modules
+.npm-cache
+**/dist
+**/.next
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+.env
+.env.*
+docs
+infrastructure
+*.md
+docker-compose.yml
+PROJECT_SPEC*.md
