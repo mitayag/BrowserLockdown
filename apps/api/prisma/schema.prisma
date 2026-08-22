@@ -4,6 +4,7 @@
 // Phase 1: identity model (users, sessions, audit, settings) for the
 //          authentication, RBAC, and core-administration foundation.
 // Phase 2: courses, instructor assignment, exams, and lockdown policies.
+// Phase 3: exam sessions (SEB launch) and session events.
 //
 // When entities are added, create migrations with:
 //     npm run prisma:migrate -w @sep/api
@@ -50,6 +51,23 @@ enum ExitBehavior {
   BLOCK
 }
 
+enum ExamSessionStatus {
+  PENDING
+  STARTED
+  SUBMITTED
+  ABORTED
+}
+
+enum SessionEventType {
+  HEARTBEAT
+  FOCUS_LOST
+  EXIT_ATTEMPT
+  ERROR
+  SUBMITTED
+  POLICY_FETCH
+  OTHER
+}
+
 // ---------------------------------------------------------------------------
 // Identity
 // ---------------------------------------------------------------------------
@@ -68,6 +86,7 @@ model User {
   auditLogs          AuditLog[]
   settingsChanged    AppSetting[] @relation("SettingUpdater")
   courseInstructors  CourseInstructor[]
+  examSessions       ExamSession[]
 
   @@map("users")
 }
@@ -177,6 +196,8 @@ model Exam {
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
+  sessions ExamSession[]
+
   @@index([courseId])
   @@index([status])
   @@map("exams")
@@ -202,4 +223,46 @@ model ExamPolicy {
 
   @@index([isPreset])
   @@map("exam_policies")
+}
+
+// ---------------------------------------------------------------------------
+// Exam sessions and events (Phase 3)
+// ---------------------------------------------------------------------------
+
+model ExamSession {
+  id              String            @id @default(cuid())
+  examId          String
+  exam            Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId       String
+  student         User              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status          ExamSessionStatus @default(PENDING)
+  // SHA-256 of the one-time launch token embedded in the SEB start URL.
+  launchTokenHash String            @unique
+  // SHA-256 of the Browser Exam Key, used to verify Safe Exam Browser headers.
+  configKeyHash   String
+  startedAt       DateTime?
+  endedAt         DateTime?
+  lastHeartbeatAt DateTime?
+  deviceInfo      String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  events SessionEvent[]
+
+  @@index([examId])
+  @@index([studentId])
+  @@map("exam_sessions")
+}
+
+model SessionEvent {
+  id         String           @id @default(cuid())
+  sessionId  String
+  session    ExamSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  type       SessionEventType
+  message    String?
+  metadata   Json?
+  occurredAt DateTime         @default(now())
+
+  @@index([sessionId, occurredAt])
+  @@map("session_events")
 }

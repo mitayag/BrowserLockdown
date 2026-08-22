@@ -27,6 +27,12 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    title: 'Exams',
+    items: [
+      { href: '/student/exams', label: 'Available Exams', roles: ['STUDENT'] },
+    ],
+  },
+  {
     title: 'Account',
     items: [{ href: '/profile', label: 'My Profile', roles: ALL }],
   },

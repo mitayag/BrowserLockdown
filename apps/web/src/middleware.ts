@@ -8,6 +8,7 @@ const PROTECTED_PREFIXES = [
   '/courses',
   '/exams',
   '/policies',
+  '/student',
 ];
 
 function isProtected(pathname: string): boolean {
@@ -49,6 +50,7 @@ export const config = {
     '/courses/:path*',
     '/exams/:path*',
     '/policies/:path*',
+    '/student/:path*',
     '/login',
   ],
 };

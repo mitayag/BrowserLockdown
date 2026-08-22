@@ -19,6 +19,16 @@ export function formatDate(value: string): string {
   });
 }
 
+/** Format a millisecond duration as HH:MM:SS. */
+export function formatDuration(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+}
+
 /** Convert an ISO datetime to a local `<input type="datetime-local">` value. */
 export function toDatetimeLocal(value: string | null | undefined): string {
   if (!value) {

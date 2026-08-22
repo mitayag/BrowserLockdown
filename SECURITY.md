@@ -27,6 +27,11 @@ This is a security-sensitive application. Security is the top priority
 - **Exam publish validation** (Phase 2) — a server-side gate rejects publishing
   without a policy, on an inactive course, with monitoring enabled but no
   required webcam, or with no lockdown/monitoring controls.
+- **Exam session security** (Phase 3) — one-time launch tokens (SHA-256 stored),
+  a per-session Browser Exam Key whose `X-SafeExamBrowser-ConfigKeyHash` header
+  is verified on session endpoints, and a strict session state machine
+  (`PENDING → STARTED → SUBMITTED/ABORTED`). SEB header enforcement is on in
+  production and bypassed only in development.
 - **Bootstrap administrator** — created only when no admin exists, from
   environment variables; production requires explicit credentials.
 - **Containers run as non-root** (`USER node`) in the `api`, `web`, and `worker`

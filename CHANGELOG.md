@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented here.
 
+## [0.4.0] — Phase 3 (Secure Desktop Client Prototype — Safe Exam Browser)
+
+### Added
+
+- SEB config generation (`SebService`) — `.seb` plist from exam policies
+  (Windows + macOS) with one-time launch token and Browser Exam Key.
+- Exam sessions (`exam_sessions`) with `PENDING/STARTED/SUBMITTED/ABORTED`
+  lifecycle and session events (`session_events`).
+- Launch flow (`POST /exams/:id/launch`), token-authenticated session endpoints
+  (`/session/current|heartbeat|event|submit|abort`), and `GET /exams/available`.
+- Minimal distraction-free student exam screen (`/exam`) and done page.
+- Student "Available Exams" page with `.seb` download.
+- SEB Browser Exam Key header verification (production-enforced).
+- Prisma migration `20250821130000_phase3_exam_sessions`.
+- API unit tests for the SEB service and sessions service (41 tests total).
+
 ## [0.3.0] — Phase 2 (Courses, Exams, and Lockdown Policy Configuration)
 
 ### Added

@@ -46,6 +46,12 @@ export class ExamsController {
     });
   }
 
+  @Roles('STUDENT')
+  @Get('available')
+  available(): Promise<ExamSummary[]> {
+    return this.exams.listAvailable();
+  }
+
   @Roles('ADMIN', 'FACULTY')
   @Post()
   create(

@@ -55,6 +55,22 @@ document is updated as phases are implemented.
   required, course active, monitoring ⇒ webcam, and at least one
   lockdown/monitoring control enabled.
 
+### Secure desktop client (Phase 3)
+
+- **Safe Exam Browser is the lockdown engine** — the API generates a `.seb`
+  plist (via `SebService`) from the exam's `ExamPolicy`; the platform does not
+  reimplement OS lockdown.
+- **Exam sessions** (`exam_sessions`) track `PENDING/STARTED/SUBMITTED/ABORTED`
+  with a hashed one-time launch token and a hashed Browser Exam Key.
+- **Session events** (`session_events`) record heartbeat-adjacent policy events
+  (focus loss, exit attempts, errors, submission).
+- **Launch flow** — a student launches a published exam (`POST /exams/:id/launch`),
+  downloads the `.seb` config, and Safe Exam Browser opens the tokenized
+  `/exam?token=…` screen; the screen reports heartbeats and events and submits/
+  aborts via `/api/session/*`.
+- **SEB header verification** — `X-SafeExamBrowser-ConfigKeyHash` is checked
+  against the issued key hash (enforced in production; bypassed in development).
+
 ## Shared packages
 
 - `@sep/types` — shared TypeScript types

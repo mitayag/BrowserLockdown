@@ -35,6 +35,10 @@ export interface AppConfig {
   adminPassword: string;
   /** Whether authentication cookies carry the `Secure` flag. */
   cookieSecure: boolean;
+  /** Whether generated SEB configs allow running inside a virtual machine. */
+  sebAllowVm: boolean;
+  /** Whether exam-session endpoints require the Safe Exam Browser headers. */
+  sebEnforceHeaders: boolean;
 }
 
 const DEFAULT_DATABASE_URL =
@@ -94,5 +98,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     adminFullName: env.ADMIN_FULL_NAME ?? 'System Administrator',
     adminPassword: env.ADMIN_PASSWORD ?? '',
     cookieSecure,
+    // Local development/testing typically runs SEB in a VM or a plain browser;
+    // production defaults to rejecting VMs and enforcing SEB headers.
+    sebAllowVm:
+      env.SEB_ALLOW_VM === undefined
+        ? appEnv !== 'production'
+        : toBoolean(env.SEB_ALLOW_VM),
+    sebEnforceHeaders:
+      env.SEB_ENFORCE_HEADERS === undefined
+        ? appEnv === 'production'
+        : toBoolean(env.SEB_ENFORCE_HEADERS),
   };
 }

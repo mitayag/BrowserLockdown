@@ -5,8 +5,8 @@ with **Canvas LMS** via **LTI 1.3** and uses **Safe Exam Browser (SEB)** as the
 lockdown engine.
 
 > **Authoritative specification:** [`PROJECT_SPEC_SECURE_EXAM_PROCTORING.md`](./PROJECT_SPEC_SECURE_EXAM_PROCTORING.md).
-> Development proceeds one phase at a time. **Current phase: Phase 2 —
-> Courses, Exams, and Lockdown Policy Configuration (complete).**
+> Development proceeds one phase at a time. **Current phase: Phase 3 —
+> Secure Desktop Client Prototype (complete).**
 
 ## Status
 
@@ -15,7 +15,7 @@ lockdown engine.
 | 0 | Foundation, Validation, and Architecture | ✅ Implemented |
 | 1 | Identity, Application Shell, and Core Administration | ✅ Implemented |
 | 2 | Courses, Exams, and Lockdown Policy Configuration | ✅ Implemented |
-| 3 | Secure Desktop Client Prototype | ⏳ Not started |
+| 3 | Secure Desktop Client Prototype (Safe Exam Browser) | ✅ Implemented |
 | 4 | Canvas LMS Integration | ⏳ Not started |
 | 5 | Monitoring and Proctor Console | ⏳ Not started |
 | 6 | Incident Review, Reports, and Audit | ⏳ Not started |
@@ -125,6 +125,22 @@ Key API routes: `POST /api/auth/login`, `POST /api/auth/logout`,
 Key API routes: `GET|POST /api/courses`, `PUT /api/courses/:id/instructors`,
 `GET|POST /api/exams`, `POST /api/exams/:id/publish|archive`,
 `GET|POST /api/policies`.
+
+## Phase 3 — Secure desktop client (Safe Exam Browser)
+
+- **SEB config generation** — the API generates a `.seb` plist from each exam's
+  policy (Windows + macOS), embedding a one-time launch token and a Browser
+  Exam Key.
+- **Exam sessions** — launching a published exam creates an `ExamSession`
+  (`PENDING → STARTED → SUBMITTED/ABORTED`) with a hashed launch token.
+- **Secure exam screen** — a minimal, distraction-free page at `/exam?token=…`
+  with a timer, connection status, heartbeat, and submit/exit.
+- **Events** — focus-loss/exit-attempt/error events are recorded per session.
+- **SEB verification** — the Browser Exam Key hash is checked on session
+  endpoints (enforced in production; bypassed in development).
+
+Key API routes: `POST /api/exams/:id/launch`, `GET /api/session/current`,
+`POST /api/session/heartbeat|event|submit|abort`, `GET /api/exams/available`.
 
 ## Health endpoints
 

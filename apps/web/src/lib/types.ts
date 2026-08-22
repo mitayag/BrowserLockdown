@@ -184,3 +184,55 @@ export interface PublishValidationResult {
   issues: PublishValidationIssue[];
 }
 
+// ---------------------------------------------------------------------------
+// Exam sessions and events (Phase 3)
+// ---------------------------------------------------------------------------
+
+export const EXAM_SESSION_STATUSES = [
+  'PENDING',
+  'STARTED',
+  'SUBMITTED',
+  'ABORTED',
+] as const;
+export type ExamSessionStatus = (typeof EXAM_SESSION_STATUSES)[number];
+
+export const EXAM_SESSION_STATUS_LABELS: Record<ExamSessionStatus, string> = {
+  PENDING: 'Pending',
+  STARTED: 'In progress',
+  SUBMITTED: 'Submitted',
+  ABORTED: 'Aborted',
+};
+
+export interface ExamSessionSummary {
+  id: string;
+  examId: string;
+  studentId: string;
+  status: ExamSessionStatus;
+  startedAt: string | null;
+  endedAt: string | null;
+  lastHeartbeatAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExamSessionContext {
+  token: string;
+  session: ExamSessionSummary;
+  exam: {
+    id: string;
+    title: string;
+    courseCode: string;
+    courseTitle: string;
+    durationMinutes: number | null;
+    endsAt: string | null;
+    policy: ExamPolicy | null;
+  };
+}
+
+export interface ExamLaunchResult {
+  sessionId: string;
+  token: string;
+  startUrl: string;
+  sebConfig: string;
+}
+

@@ -4,7 +4,7 @@
 **Institutional Theme:** Holy Angel University (HAU) inspired  
 **Primary Integration Target:** Canvas LMS  
 **Document Role:** Source of truth for DeepSeek-assisted development  
-**Status:** Phases 0–2 implemented: Identity/Application Shell (Phase 1) and Courses, Exams, and Lockdown Policy Configuration (Phase 2)
+**Status:** Phases 0–3 implemented: Identity/Application Shell (Phase 1), Courses/Exams/Lockdown Policy (Phase 2), and Secure Desktop Client Prototype (Phase 3)
 
 ---
 
@@ -591,6 +591,69 @@ Implement the first controlled secure examination client using the architecture 
 
 Do not implement fake OS-level controls in browser JavaScript merely to satisfy a UI demo.
 
+### Phase 3 Implementation Results
+
+**Completed features**
+
+- SEB config generation (`SebService`): a `.seb` plist generated from each
+  exam's `ExamPolicy`, targeting Windows + macOS, with a one-time launch token
+  and a Browser Exam Key.
+- Exam sessions (`exam_sessions`) with a `PENDING → STARTED → SUBMITTED/ABORTED`
+  state machine and hashed launch tokens.
+- Session events (`session_events`) for focus loss, exit attempts, errors,
+  policy fetches, and submission.
+- Launch flow (`POST /exams/:id/launch`), token-authenticated session endpoints
+  (`GET /session/current`, `POST /session/heartbeat|event|submit|abort`), and
+  `GET /exams/available` for students.
+- Minimal distraction-free student exam screen at `/exam?token=…` (timer,
+  connection status, heartbeat, submit/exit) and a `/exam/done` page.
+- Student "Available Exams" page that downloads the `.seb` config.
+
+**Technical decisions**
+
+- **Initial supported operating systems:** Windows and macOS (SEB-supported).
+- **Lockdown engine:** Safe Exam Browser; the platform generates/manages SEB
+  configs and does not reimplement OS lockdown.
+- **Launch authentication:** one-time opaque token embedded in the SEB start
+  URL (SHA-256 stored server-side); no separate in-SEB login.
+- **SEB verification:** the `X-SafeExamBrowser-ConfigKeyHash` header is checked
+  against the issued Browser Exam Key hash — enforced in production, bypassed
+  in development (`SEB_ENFORCE_HEADERS`).
+- **Policy → SEB mapping** (first-pass, validate against the installed SEB
+  version): `restrictScreenCapture ⇒ enablePrintScreen=false`, `restrictCopyPaste
+  ⇒ enableCtrlKey/enableAltKey=false`, exit behavior ⇒ `allowQuit`/`quitURL`;
+  kiosk mode (`enableSebBrowser`) enforces external-navigation/app-switching
+  restrictions. `webcamRequired`/`monitoringEnabled` are proctoring concepts
+  enforced in Phase 5, not SEB keys.
+
+**Configuration changes**
+
+- New env vars (see `.env.example`): `WEB_URL`, `SEB_ALLOW_VM`,
+  `SEB_ENFORCE_HEADERS`.
+- New Prisma migration `20250821130000_phase3_exam_sessions` (tables
+  `exam_sessions`, `session_events`; enums `ExamSessionStatus`,
+  `SessionEventType`).
+
+**Discovered limitations / notes**
+
+- Enrollment/roster scoping for which exams a student can launch is deferred to
+  Phase 4 (Canvas); Phase 3 lists all published exams of active courses.
+- The full SEB `X-SafeExamBrowser-RequestHash` validation is deferred to
+  Phase 7 hardening; Phase 3 verifies the ConfigKeyHash.
+- The policy → SEB key mapping is best-effort and must be reconciled with the
+  installed SEB version during manual testing.
+- VM testing requires `WEB_URL` to be the host's reachable LAN IP.
+
+**Manual verification**
+
+1. Publish an exam (Phase 2).
+2. Sign in as a student → "Available Exams" → Launch (downloads `.seb`).
+3. Open the `.seb` file in Safe Exam Browser (VM for Windows, native for macOS).
+4. Confirm the locked-down screen loads, the timer runs, and submit/exit work.
+5. Confirm `POST /session/*` with an invalid token returns 401.
+
+**Status:** COMPLETE.
+
 ---
 
 ## Phase 4 — Canvas LMS Integration
@@ -756,16 +819,17 @@ Added:
 
 # CURRENT NEXT ACTION
 
-Phases 0, 1, and 2 are complete. **Do not begin Phase 3** until explicitly
+Phases 0, 1, 2, and 3 are complete. **Do not begin Phase 4** until explicitly
 instructed.
 
-When Phase 3 is requested:
+When Phase 4 is requested:
 
 1. Re-read this updated specification.
-2. Use the Phase 2 course/exam/policy model as the input (server policy
-   retrieval and exam-session launch build on it).
-3. Implement the secure desktop client prototype (Safe Exam Browser) per Phase 3;
-   do not fake OS-level controls in browser JavaScript.
-4. Keep the client decoupled from Canvas-specific logic.
-5. Update this file (Phase 3 results) before proceeding further.
+2. Use the Phase 2 course/exam model and Phase 3 launch/session flow as inputs;
+   map Canvas course/assessment identifiers to local records and add the
+   instructor enable workflow + student launch flow.
+3. Keep Canvas-specific logic isolated from the core lockdown client and the
+   rest of the platform (spec §5, §9).
+4. Store Canvas credentials/keys securely via environment variables.
+5. Update this file (Phase 4 results) before proceeding further.
 

@@ -13,6 +13,7 @@ import { readCookie, isStateChanging } from '../../common/http.utils';
 import { AuthService } from '../auth.service';
 import { CsrfService } from '../csrf.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { IS_SKIP_CSRF_KEY } from '../decorators/skip-csrf.decorator';
 
 /**
  * Global guard that (1) enforces CSRF on state-changing requests, (2) resolves
@@ -33,7 +34,11 @@ export class AuthGuard implements CanActivate {
       .getRequest<Request & { user?: CurrentUser }>();
     const res = context.switchToHttp().getResponse<Response>();
 
-    if (isStateChanging(req.method)) {
+    const skipCsrf = this.reflector.getAllAndOverride<boolean>(IS_SKIP_CSRF_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isStateChanging(req.method) && !skipCsrf) {
       if (!this.csrfService.verify(req)) {
         throw new ForbiddenException('Invalid or missing CSRF token');
       }

@@ -1,4 +1,12 @@
-import type { AuditLog, Course, Exam, ExamPolicy, User } from '@prisma/client';
+import type {
+  AuditLog,
+  Course,
+  Exam,
+  ExamPolicy,
+  ExamSession,
+  SessionEvent,
+  User,
+} from '@prisma/client';
 import type {
   AuditLogEntry,
   CourseDetail,
@@ -6,7 +14,9 @@ import type {
   CurrentUser,
   ExamDetail,
   ExamPolicy as ExamPolicyDto,
+  ExamSessionSummary,
   ExamSummary,
+  SessionEventRecord,
 } from '@sep/types';
 
 /** Map a Prisma User to the client-safe shape (never exposes the password hash). */
@@ -137,5 +147,33 @@ export function toExamDetail(row: ExamWithRelations): ExamDetail {
     ...toExamSummary(row),
     description: row.description,
     policy: row.policy ? toPolicy(row.policy) : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 mappers
+// ---------------------------------------------------------------------------
+
+export function toExamSessionSummary(row: ExamSession): ExamSessionSummary {
+  return {
+    id: row.id,
+    examId: row.examId,
+    studentId: row.studentId,
+    status: row.status,
+    startedAt: row.startedAt?.toISOString() ?? null,
+    endedAt: row.endedAt?.toISOString() ?? null,
+    lastHeartbeatAt: row.lastHeartbeatAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export function toSessionEvent(row: SessionEvent): SessionEventRecord {
+  return {
+    id: row.id,
+    sessionId: row.sessionId,
+    type: row.type,
+    message: row.message,
+    occurredAt: row.occurredAt.toISOString(),
   };
 }

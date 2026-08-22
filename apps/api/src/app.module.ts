@@ -14,6 +14,7 @@ import { MinioModule } from './minio/minio.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { SettingsModule } from './settings/settings.module';
+import { SessionsModule } from './sessions/sessions.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -29,6 +30,7 @@ import { UsersModule } from './users/users.module';
     CoursesModule,
     PoliciesModule,
     ExamsModule,
+    SessionsModule,
     DashboardModule,
     HealthModule,
     // Default rate limit; the login route tightens this via @Throttle.

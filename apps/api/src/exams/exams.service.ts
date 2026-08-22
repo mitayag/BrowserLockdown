@@ -105,6 +105,23 @@ export class ExamsService {
     };
   }
 
+  /**
+   * Published exams a student may launch. Enrollment/roster scoping is deferred
+   * to Phase 4 (Canvas); for the Phase 3 prototype this lists all published
+   * exams of active courses.
+   */
+  async listAvailable(): Promise<ExamSummary[]> {
+    const rows = await this.prisma.exam.findMany({
+      where: { status: 'PUBLISHED', course: { isActive: true } },
+      orderBy: { title: 'asc' },
+      include: {
+        course: { select: { code: true, title: true } },
+        policy: true,
+      },
+    });
+    return rows.map(toExamSummary);
+  }
+
   async get(user: CurrentUser, id: string): Promise<ExamDetail> {
     const exam = await this.findOrThrow(id);
     await this.access.assertCanManage(user, exam.courseId);
