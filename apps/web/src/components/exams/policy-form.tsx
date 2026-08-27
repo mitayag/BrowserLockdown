@@ -21,6 +21,9 @@ export interface PolicyFormValue {
   webcamRequired: boolean;
   monitoringEnabled: boolean;
   authorizedExitBehavior: ExitBehavior;
+  maxMonitors: number;
+  blockExternalStorage: boolean;
+  deviceCheckRequired: boolean;
 }
 
 export function defaultPolicyValue(): PolicyFormValue {
@@ -35,12 +38,15 @@ export function defaultPolicyValue(): PolicyFormValue {
     webcamRequired: false,
     monitoringEnabled: false,
     authorizedExitBehavior: 'SUBMIT',
+    maxMonitors: 1,
+    blockExternalStorage: false,
+    deviceCheckRequired: false,
   };
 }
 
 type BooleanKey = Exclude<
   keyof PolicyFormValue,
-  'presetId' | 'name' | 'authorizedExitBehavior'
+  'presetId' | 'name' | 'authorizedExitBehavior' | 'maxMonitors'
 >;
 
 const BOOLEAN_FIELDS: { key: BooleanKey; label: string; hint: string }[] = [
@@ -51,6 +57,8 @@ const BOOLEAN_FIELDS: { key: BooleanKey; label: string; hint: string }[] = [
   { key: 'restrictScreenCapture', label: 'Block screen capture', hint: 'Restrict screenshots and screen sharing.' },
   { key: 'webcamRequired', label: 'Require webcam', hint: 'Require a working webcam to start.' },
   { key: 'monitoringEnabled', label: 'Enable monitoring', hint: 'Record allowed monitoring events during the exam.' },
+  { key: 'deviceCheckRequired', label: 'Require device check', hint: 'Run a pre-exam check (monitors + storage) before launching.' },
+  { key: 'blockExternalStorage', label: 'Block external storage', hint: 'Refuse to start if a USB/removable drive is detected.' },
 ];
 
 export interface PolicyFormProps {
@@ -82,6 +90,9 @@ export function PolicyForm({ presets, value, onChange, readOnly }: PolicyFormPro
       webcamRequired: preset.webcamRequired,
       monitoringEnabled: preset.monitoringEnabled,
       authorizedExitBehavior: preset.authorizedExitBehavior,
+      maxMonitors: preset.maxMonitors,
+      blockExternalStorage: preset.blockExternalStorage,
+      deviceCheckRequired: preset.deviceCheckRequired,
     });
   }
 
@@ -142,6 +153,24 @@ export function PolicyForm({ presets, value, onChange, readOnly }: PolicyFormPro
           ))}
         </div>
       </fieldset>
+
+      <div className="max-w-sm">
+        <Label htmlFor="max-monitors">Maximum allowed monitors</Label>
+        <Input
+          id="max-monitors"
+          type="number"
+          min={1}
+          disabled={readOnly}
+          value={String(value.maxMonitors)}
+          onChange={(event) => {
+            const parsed = Number.parseInt(event.target.value, 10);
+            update('maxMonitors', Number.isNaN(parsed) ? 1 : parsed);
+          }}
+        />
+        <p className="mt-1 text-xs text-slate-500">
+          The exam requires a device check to enforce this limit.
+        </p>
+      </div>
 
       <div className="max-w-sm">
         <Label htmlFor="exit-behavior">Authorized exit behavior</Label>

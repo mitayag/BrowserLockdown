@@ -16,6 +16,7 @@ export interface ExamFormValues {
   startsAt: string;
   endsAt: string;
   durationMinutes: string;
+  canvasUrl: string;
   policy: PolicyFormValue;
 }
 
@@ -26,6 +27,7 @@ export interface ExamSubmitPayload {
   startsAt?: string;
   endsAt?: string;
   durationMinutes?: number;
+  canvasUrl: string;
   policy?: {
     presetId?: string;
     name?: string;
@@ -37,6 +39,9 @@ export interface ExamSubmitPayload {
     webcamRequired: boolean;
     monitoringEnabled: boolean;
     authorizedExitBehavior: PolicyFormValue['authorizedExitBehavior'];
+    maxMonitors: number;
+    blockExternalStorage: boolean;
+    deviceCheckRequired: boolean;
   };
 }
 
@@ -66,6 +71,7 @@ export function ExamForm({
     startsAt: initial?.startsAt ?? '',
     endsAt: initial?.endsAt ?? '',
     durationMinutes: initial?.durationMinutes ?? '',
+    canvasUrl: initial?.canvasUrl ?? '',
     policy: initial?.policy ?? defaultPolicyValue(),
   });
   const [submitting, setSubmitting] = useState(false);
@@ -91,6 +97,7 @@ export function ExamForm({
         durationMinutes: values.durationMinutes
           ? Number(values.durationMinutes)
           : undefined,
+        canvasUrl: values.canvasUrl.trim(),
         policy: {
           presetId: values.policy.presetId || undefined,
           name: values.policy.name || undefined,
@@ -102,6 +109,9 @@ export function ExamForm({
           webcamRequired: values.policy.webcamRequired,
           monitoringEnabled: values.policy.monitoringEnabled,
           authorizedExitBehavior: values.policy.authorizedExitBehavior,
+          maxMonitors: values.policy.maxMonitors,
+          blockExternalStorage: values.policy.blockExternalStorage,
+          deviceCheckRequired: values.policy.deviceCheckRequired,
         },
       };
       if (!lockCourse) {
@@ -187,6 +197,21 @@ export function ExamForm({
             onChange={(event) => update('durationMinutes', event.target.value)}
           />
         </div>
+      </div>
+
+      <div>
+        <Label htmlFor="exam-canvas-url">Canvas quiz URL (optional)</Label>
+        <Input
+          id="exam-canvas-url"
+          type="url"
+          placeholder="https://hau.instructure.com/courses/…/assignments/…"
+          value={values.canvasUrl}
+          onChange={(event) => update('canvasUrl', event.target.value)}
+        />
+        <p className="mt-1 text-xs text-slate-500">
+          If set, Safe Exam Browser opens this Canvas quiz directly. Leave empty
+          to use the built-in exam screen.
+        </p>
       </div>
 
       <div className="rounded-lg border border-slate-200 p-4">

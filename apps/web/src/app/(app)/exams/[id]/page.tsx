@@ -100,6 +100,7 @@ export default function ExamDetailPage({
     endsAt: toDatetimeLocal(exam.endsAt),
     durationMinutes:
       exam.durationMinutes != null ? String(exam.durationMinutes) : '',
+    canvasUrl: exam.canvasUrl ?? '',
     policy: exam.policy
       ? {
           presetId: '',
@@ -112,6 +113,9 @@ export default function ExamDetailPage({
           webcamRequired: exam.policy.webcamRequired,
           monitoringEnabled: exam.policy.monitoringEnabled,
           authorizedExitBehavior: exam.policy.authorizedExitBehavior,
+          maxMonitors: exam.policy.maxMonitors,
+          blockExternalStorage: exam.policy.blockExternalStorage,
+          deviceCheckRequired: exam.policy.deviceCheckRequired,
         }
       : defaultPolicyValue(),
   };
@@ -212,6 +216,13 @@ export default function ExamDetailPage({
           </div>
         }
       />
+
+      {exam.canvasUrl ? (
+        <p className="mb-4 max-w-3xl text-xs text-slate-500">
+          Safe Exam Browser opens the Canvas quiz at{' '}
+          <code className="rounded bg-slate-100 px-1">{exam.canvasUrl}</code>
+        </p>
+      ) : null}
 
       {feedback ? (
         <div className="mb-4 max-w-3xl">

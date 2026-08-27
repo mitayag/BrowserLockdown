@@ -48,8 +48,8 @@ export class ExamsController {
 
   @Roles('STUDENT')
   @Get('available')
-  available(): Promise<ExamSummary[]> {
-    return this.exams.listAvailable();
+  available(@CurrentUserParam() user: CurrentUser): Promise<ExamSummary[]> {
+    return this.exams.listAvailable(user);
   }
 
   @Roles('ADMIN', 'FACULTY')

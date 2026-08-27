@@ -9,6 +9,9 @@ import { CoursesModule } from './courses/courses.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ExamsModule } from './exams/exams.module';
 import { HealthModule } from './health/health.module';
+import { Lti11Module } from './lti11/lti11.module';
+import { LtiModule } from './lti/lti.module';
+import { MonitoringModule } from './monitoring/monitoring.module';
 import { PoliciesModule } from './policies/policies.module';
 import { MinioModule } from './minio/minio.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -31,6 +34,9 @@ import { UsersModule } from './users/users.module';
     PoliciesModule,
     ExamsModule,
     SessionsModule,
+    LtiModule,
+    Lti11Module,
+    MonitoringModule,
     DashboardModule,
     HealthModule,
     // Default rate limit; the login route tightens this via @Throttle.

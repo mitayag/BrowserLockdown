@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
-type Tone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info';
+export type Tone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info';
 
 const toneClasses: Record<Tone, string> = {
   neutral: 'bg-slate-100 text-slate-700 ring-slate-200',

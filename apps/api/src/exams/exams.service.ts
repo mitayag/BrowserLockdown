@@ -17,6 +17,7 @@ import { toExamDetail, toExamSummary } from '../common/mappers';
 import type { ClientMeta } from '../common/http.utils';
 import { AuditService } from '../audit/audit.service';
 import { CourseAccessService } from '../courses/course-access.service';
+import { EnrollmentService } from '../courses/enrollment.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateExamDto } from './dto/create-exam.dto';
 import { ExamPolicyInputDto } from './dto/exam-policy-input.dto';
@@ -41,6 +42,9 @@ interface PolicyData {
   webcamRequired: boolean;
   monitoringEnabled: boolean;
   authorizedExitBehavior: ExitBehavior;
+  maxMonitors: number;
+  blockExternalStorage: boolean;
+  deviceCheckRequired: boolean;
 }
 
 type ExamWithRelations = Exam & {
@@ -54,6 +58,7 @@ export class ExamsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly access: CourseAccessService,
+    private readonly enrollments: EnrollmentService,
   ) {}
 
   async list(
@@ -106,13 +111,26 @@ export class ExamsService {
   }
 
   /**
-   * Published exams a student may launch. Enrollment/roster scoping is deferred
-   * to Phase 4 (Canvas); for the Phase 3 prototype this lists all published
-   * exams of active courses.
+   * Published exams a student may launch. Students provisioned via Canvas LTI
+   * are scoped to their enrolled courses; students with no recorded
+   * enrollments keep the Phase 3 fallback (all published exams of active
+   * courses).
    */
-  async listAvailable(): Promise<ExamSummary[]> {
+  async listAvailable(user: CurrentUser): Promise<ExamSummary[]> {
+    const where: Prisma.ExamWhereInput = {
+      status: 'PUBLISHED',
+      course: { isActive: true },
+    };
+    const enrolled = await this.enrollments.enrolledCourseIds(user.id);
+    if (enrolled !== undefined) {
+      if (enrolled.length === 0) {
+        return [];
+      }
+      where.courseId = { in: enrolled };
+    }
+
     const rows = await this.prisma.exam.findMany({
-      where: { status: 'PUBLISHED', course: { isActive: true } },
+      where,
       orderBy: { title: 'asc' },
       include: {
         course: { select: { code: true, title: true } },
@@ -120,6 +138,19 @@ export class ExamsService {
       },
     });
     return rows.map(toExamSummary);
+  }
+
+  /**
+   * Whether a student may launch the given exam. Canvas-provisioned students
+   * must be enrolled in the exam's course; unenrolled (legacy) students may
+   * launch any published exam.
+   */
+  async canStudentLaunch(user: CurrentUser, courseId: string): Promise<boolean> {
+    const enrolled = await this.enrollments.enrolledCourseIds(user.id);
+    if (enrolled === undefined) {
+      return true;
+    }
+    return enrolled.includes(courseId);
   }
 
   async get(user: CurrentUser, id: string): Promise<ExamDetail> {
@@ -154,6 +185,7 @@ export class ExamsService {
         startsAt: dto.startsAt ? new Date(dto.startsAt) : null,
         endsAt: dto.endsAt ? new Date(dto.endsAt) : null,
         durationMinutes: dto.durationMinutes ?? null,
+        canvasUrl: this.normalizeCanvasUrl(dto.canvasUrl),
       },
       include: {
         course: { select: { code: true, title: true } },
@@ -200,6 +232,9 @@ export class ExamsService {
     }
     if (dto.durationMinutes !== undefined) {
       data.durationMinutes = dto.durationMinutes ?? null;
+    }
+    if (dto.canvasUrl !== undefined) {
+      data.canvasUrl = this.normalizeCanvasUrl(dto.canvasUrl);
     }
 
     if (dto.policy) {
@@ -265,6 +300,18 @@ export class ExamsService {
           message: 'Monitoring requires the webcam to be required.',
         });
       }
+      if (policy.maxMonitors < 1) {
+        issues.push({
+          code: 'max_monitors_invalid',
+          message: 'The maximum monitor count must be at least 1.',
+        });
+      }
+      if (policy.blockExternalStorage && !policy.deviceCheckRequired) {
+        issues.push({
+          code: 'external_storage_requires_device_check',
+          message: 'Blocking external storage requires the device check to be enabled.',
+        });
+      }
       const hasControls =
         policy.restrictCopyPaste ||
         policy.restrictPrinting ||
@@ -273,7 +320,8 @@ export class ExamsService {
         policy.restrictScreenCapture ||
         policy.webcamRequired ||
         policy.monitoringEnabled ||
-        policy.authorizedExitBehavior !== 'ALLOW';
+        policy.authorizedExitBehavior !== 'ALLOW' ||
+        policy.deviceCheckRequired;
       if (!hasControls) {
         issues.push({
           code: 'no_controls',
@@ -386,6 +434,9 @@ export class ExamsService {
       data.webcamRequired = preset.webcamRequired;
       data.monitoringEnabled = preset.monitoringEnabled;
       data.authorizedExitBehavior = preset.authorizedExitBehavior;
+      data.maxMonitors = preset.maxMonitors;
+      data.blockExternalStorage = preset.blockExternalStorage;
+      data.deviceCheckRequired = preset.deviceCheckRequired;
     }
 
     if (input.restrictCopyPaste !== undefined) {
@@ -412,8 +463,31 @@ export class ExamsService {
     if (input.authorizedExitBehavior !== undefined) {
       data.authorizedExitBehavior = input.authorizedExitBehavior;
     }
+    if (input.maxMonitors !== undefined) {
+      data.maxMonitors = input.maxMonitors;
+    }
+    if (input.blockExternalStorage !== undefined) {
+      data.blockExternalStorage = input.blockExternalStorage;
+    }
+    if (input.deviceCheckRequired !== undefined) {
+      data.deviceCheckRequired = input.deviceCheckRequired;
+    }
 
     return data;
+  }
+
+  /** Validate/normalize an optional Canvas quiz URL (empty → null). */
+  private normalizeCanvasUrl(value: string | undefined): string | null {
+    const trimmed = value?.trim() ?? '';
+    if (trimmed === '') {
+      return null;
+    }
+    if (!/^https?:\/\//i.test(trimmed)) {
+      throw new BadRequestException(
+        'Canvas URL must start with http:// or https://',
+      );
+    }
+    return trimmed;
   }
 
   private async findOrThrow(id: string): Promise<ExamWithRelations> {

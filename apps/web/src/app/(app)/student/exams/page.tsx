@@ -20,6 +20,7 @@ export default function StudentExamsPage() {
     message: string;
   } | null>(null);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
+  const [checkingId, setCheckingId] = useState<string | null>(null);
 
   const { data, loading, error } = useFetch<ExamSummary[]>(
     () => api.get<ExamSummary[]>('/api/exams/available'),
@@ -34,6 +35,30 @@ export default function StudentExamsPage() {
         </Alert>
       </div>
     );
+  }
+
+  async function checkDevice(exam: ExamSummary) {
+    setCheckingId(exam.id);
+    setFeedback(null);
+    try {
+      const link = await api.post<{ token: string; url: string }>(
+        `/api/exams/${exam.id}/readiness-link`,
+      );
+      window.location.assign(link.url);
+      setFeedback({
+        tone: 'success',
+        message:
+          'Device check requested. If nothing opened, install/register the BrowserLockdown device-check agent.',
+      });
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        message:
+          err instanceof ApiError ? err.message : 'Unable to start device check.',
+      });
+    } finally {
+      setCheckingId(null);
+    }
   }
 
   async function launch(exam: ExamSummary) {
@@ -112,17 +137,35 @@ export default function StudentExamsPage() {
                     <p className="text-sm text-slate-500">
                       {exam.courseCode} — {exam.courseTitle}
                     </p>
-                    <div className="mt-1.5">
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
                       <Badge tone="brand">{exam.policyName ?? 'No policy'}</Badge>
+                      {exam.canvasUrl ? (
+                        <Badge tone="info">Canvas quiz</Badge>
+                      ) : null}
+                      {exam.deviceCheckRequired ? (
+                        <Badge tone="warning">Device check required</Badge>
+                      ) : null}
                     </div>
                   </div>
-                  <Button
-                    size="sm"
-                    disabled={launchingId === exam.id}
-                    onClick={() => launch(exam)}
-                  >
-                    {launchingId === exam.id ? 'Preparing…' : 'Launch'}
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {exam.deviceCheckRequired ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={checkingId === exam.id}
+                        onClick={() => checkDevice(exam)}
+                      >
+                        {checkingId === exam.id ? 'Checking…' : 'Check device'}
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      disabled={launchingId === exam.id}
+                      onClick={() => launch(exam)}
+                    >
+                      {launchingId === exam.id ? 'Preparing…' : 'Launch'}
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>

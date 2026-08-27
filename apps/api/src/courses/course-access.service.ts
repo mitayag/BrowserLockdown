@@ -33,6 +33,9 @@ export class CourseAccessService {
     if (user.role === 'ADMIN') {
       return;
     }
+    if (user.role !== 'FACULTY') {
+      throw new ForbiddenException('You do not have access to this course');
+    }
     const count = await this.prisma.courseInstructor.count({
       where: { userId: user.id, courseId },
     });

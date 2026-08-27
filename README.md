@@ -5,8 +5,8 @@ with **Canvas LMS** via **LTI 1.3** and uses **Safe Exam Browser (SEB)** as the
 lockdown engine.
 
 > **Authoritative specification:** [`PROJECT_SPEC_SECURE_EXAM_PROCTORING.md`](./PROJECT_SPEC_SECURE_EXAM_PROCTORING.md).
-> Development proceeds one phase at a time. **Current phase: Phase 3 —
-> Secure Desktop Client Prototype (complete).**
+> Development proceeds one phase at a time. **Current phase: Phase 4 —
+> Canvas LMS Integration (complete).**
 
 ## Status
 
@@ -16,9 +16,9 @@ lockdown engine.
 | 1 | Identity, Application Shell, and Core Administration | ✅ Implemented |
 | 2 | Courses, Exams, and Lockdown Policy Configuration | ✅ Implemented |
 | 3 | Secure Desktop Client Prototype (Safe Exam Browser) | ✅ Implemented |
-| 4 | Canvas LMS Integration | ⏳ Not started |
-| 5 | Monitoring and Proctor Console | ⏳ Not started |
-| 6 | Incident Review, Reports, and Audit | ⏳ Not started |
+| 4 | Canvas LMS Integration | ✅ Implemented |
+| 5 | Monitoring and Proctor Console | ✅ Implemented (webcam deferred) |
+| 6 | Incident Review, Reports, and Audit | ✅ Implemented (export deferred) |
 | 7 | Hardening, Testing, and Controlled Pilot | ⏳ Not started |
 | 8 | Production Deployment and Operations | ⏳ Not started |
 
@@ -141,6 +141,26 @@ Key API routes: `GET|POST /api/courses`, `PUT /api/courses/:id/instructors`,
 
 Key API routes: `POST /api/exams/:id/launch`, `GET /api/session/current`,
 `POST /api/session/heartbeat|event|submit|abort`, `GET /api/exams/available`.
+
+## Phase 4 — Canvas LMS integration (LTI 1.3)
+
+- **LTI 1.3 tool** — OIDC login (`GET /api/lti/login`) + resource-link launch
+  (`POST /api/lti/launch`) with RS256 id-token verification and single-use
+  nonce/state replay protection.
+- **Identifier mapping** — Canvas `sub`/course/assignment ids map to local
+  `User.ltiSubject`, `Course.canvasCourseId`, and `Exam.ltiResourceLinkId` with
+  auto-provisioning on launch.
+- **Instructor workflow** — launching from Canvas signs the instructor in,
+  assigns them to the mapped course, and lands on the exam page to configure
+  and publish the policy.
+- **Student workflow** — launching from Canvas records enrollment and hands off
+  a Safe Exam Browser config on the `/canvas` page; enrollment scopes the
+  available exams and launch endpoints.
+- **Admin page** — `/admin/canvas` shows non-secret config status and the
+  Canvas registration URLs/JWK.
+
+Key API routes: `GET /api/lti/login`, `POST /api/lti/launch`,
+`GET /api/lti/config`, `GET /api/lti/exams/:id`.
 
 ## Health endpoints
 

@@ -4,7 +4,7 @@
 **Institutional Theme:** Holy Angel University (HAU) inspired  
 **Primary Integration Target:** Canvas LMS  
 **Document Role:** Source of truth for DeepSeek-assisted development  
-**Status:** Phases 0–3 implemented: Identity/Application Shell (Phase 1), Courses/Exams/Lockdown Policy (Phase 2), and Secure Desktop Client Prototype (Phase 3)
+**Status:** Phases 0–6 complete: Identity/Application Shell (Phase 1), Courses/Exams/Lockdown Policy (Phase 2), Secure Desktop Client Prototype (Phase 3), Canvas LMS Integration — LTI 1.3 (Phase 4), Monitoring and Proctor Console (Phase 5; webcam deferred), and Incident Review and Reports (Phase 6; export deferred).
 
 ---
 
@@ -672,6 +672,91 @@ Connect BrowserLockdown with Canvas using the strategy selected in Phase 0.
 - Error handling for missing/expired integration credentials.
 - Integration audit events.
 
+### Phase 4 Implementation Results
+
+**Completed features**
+
+- LTI 1.3 OIDC third-party login (`GET /api/lti/login`) and resource-link
+  launch (`POST /api/lti/launch`) with nonce/state handling, RS256 id-token
+  signature verification against the Canvas JWKS, issuer/audience/deployment/
+  expiry validation, and single-use nonce replay protection.
+- Canvas→local mapping on launch: users (`User.ltiSubject`), courses
+  (`Course.canvasCourseId`), and assessments (`Exam.ltiResourceLinkId`,
+  `Exam.canvasAssignmentId`) are auto-provisioned/idempotently linked from the
+  LTI claims.
+- Instructor enable workflow: an instructor launching from Canvas is signed in,
+  assigned to the mapped course, and redirected to the exam page to configure a
+  policy and publish; students launching from Canvas are enrolled and handed a
+  Safe Exam Browser launch (the `/canvas` landing page).
+- Student enrollment scoping: `course_enrollments` (populated from student LTI
+  launches) now scopes `GET /exams/available` and `POST /exams/:id/launch`;
+  students with no recorded enrollments keep the Phase 3 "all published"
+  fallback.
+- Admin Canvas Integration page (`/admin/canvas`) showing non-secret config
+  status, missing environment variables, the OIDC/launch URLs, and the tool's
+  public JWK for Canvas registration.
+- Integration audit events (`INTEGRATION` category): `lti.launch` and
+  `lti.provision.user|course|exam`.
+- Error handling: login/launch endpoints return 503 with a clear message when
+  Canvas is unconfigured; invalid state/nonce/signature return 4xx.
+
+**Technical decisions**
+
+- Canvas-specific logic is isolated in `apps/api/src/lti/` (JWT/JWKS helpers +
+  launch orchestration); the core lockdown client and SEB flow are unchanged.
+- JWT verification uses Node's built-in crypto (RS256 + JWKS) with no
+  third-party JWT dependency.
+- Canvas platform config (issuer, client id, deployment id, URLs, tool keypair)
+  lives in environment variables; the database stores only identifiers, nonces,
+  and login states — never secrets.
+- LTI Advantage services (Names & Roles Provisioning, Line Items/AGS) are
+  deferred; the tool keypair is reported but not yet used for client assertions.
+
+**Configuration changes**
+
+- New environment variables wired into `@sep/config` and `docker-compose.yml`:
+  `LTI_ISSUER`, `LTI_CLIENT_ID`, `LTI_DEPLOYMENT_ID`, `LTI_AUTH_LOGIN_URL`,
+  `LTI_AUTH_TOKEN_URL`, `LTI_JWKS_URL`, `APP_PRIVATE_KEY`, `APP_PUBLIC_KEY`,
+  and `WEB_URL` (used for the LTI redirect URLs).
+- New Prisma migration `20250821140000_phase4_canvas_lti` (columns
+  `User.ltiSubject`, `Course.canvasCourseId`, `Exam.ltiResourceLinkId`,
+  `Exam.canvasAssignmentId`; tables `course_enrollments`, `lti_login_states`,
+  `lti_nonces`; `AuditCategory` extended with `INTEGRATION`).
+
+**Discovered limitations / notes**
+
+- Roster sync via Names & Roles Provisioning Service is deferred; enrollment is
+  recorded from student launches only.
+- The tool keypair (`APP_PRIVATE_KEY`/`APP_PUBLIC_KEY`) is not yet used (it is
+  required for LTI Advantage client assertions); it is surfaced on the admin
+  page for future wiring.
+- Existing users are linked by `email` or `ltiSubject`; their role is never
+  auto-promoted by an LTI launch (defensive against privilege changes).
+- Canvas must be configured with the tool's `loginUrl`/`launchUrl` (shown on
+  `/admin/canvas`) and a matching LTI 1.3 developer key/deployment.
+- **LTI 1.1 parallel path (deviation):** the institution's Canvas is configured
+  for LTI 1.1 only, so a legacy launch endpoint (`POST /api/lti11/launch`,
+  OAuth 1.0a HMAC-SHA1) was added alongside 1.3. It reuses the same
+  Canvas→local mapping/session flow. LTI 1.1 is deprecated and retained only
+  for this environment; new deployments should prefer LTI 1.3.
+
+**Manual verification**
+
+1. Leave the LTI environment variables empty and confirm `GET /api/lti/login`
+   and `POST /api/lti/launch` return 503 while `GET /api/lti/config` reports
+   the missing variables.
+2. Configure Canvas LTI 1.3 with the issuer, client id, deployment id, URLs,
+   and a developer key; register the tool's launch URL and public JWK.
+3. Launch the tool from Canvas as an instructor: confirm the instructor is
+   signed in, the course/assessment are mapped, and the exam page opens for
+   policy configuration and publish.
+4. Launch from Canvas as a student: confirm enrollment is recorded and the
+   Safe Exam Browser config download works for the mapped published exam.
+5. Confirm a replayed launch (same nonce/state) is rejected and audit events
+   appear under the `INTEGRATION` category.
+
+**Status:** COMPLETE.
+
 ---
 
 ## Phase 5 — Monitoring and Proctor Console
@@ -691,6 +776,52 @@ Add configurable monitored-session capabilities.
 - Technical-event differentiation.
 - Review workflow.
 
+### Phase 5 Implementation Results (first slice)
+
+**Completed features**
+
+- **Live session status** — `GET /api/monitoring/sessions` derives connectivity
+  (`connected` / `stale` / `ended` / `no-monitoring`) from session state and
+  heartbeat recency; Canvas-launched SEB sessions are correctly marked
+  `no-monitoring` (they don't heartbeat).
+- **Proctor dashboard** — `/monitoring` (list/filter) and `/monitoring/[id]`
+  (timeline + incidents) for `ADMIN`/`FACULTY`/`PROCTOR`, with faculty scoped to
+  their assigned courses.
+- **Session timeline** — `session_events` surfaced with a category
+  (`POLICY` vs `TECHNICAL` vs `SYSTEM`) so reviewers distinguish policy signals
+  from technical errors.
+- **Incident markers + review workflow** — `session_incidents` (severity
+  `INFO`/`WARNING`/`CRITICAL`, status `OPEN`/`REVIEWED`/`RESOLVED`, category,
+  note, author) with an audited create/resolve workflow.
+
+**Device readiness (pre-exam, implemented earlier)**
+
+- Policy fields `maxMonitors` (default 1), `blockExternalStorage` (default
+  false), and `deviceCheckRequired` (default false, opt-in gate), plus publish
+  validation (`maxMonitors ≥ 1`; `blockExternalStorage ⇒ deviceCheckRequired`).
+- `POST /exams/:id/readiness` records a device report in `device_readiness` and
+  returns the server verdict.
+- `POST /exams/:id/launch` enforces the gate when `deviceCheckRequired` is set.
+
+**Configuration changes**
+
+- New Prisma migration `20250821170000_phase5_monitoring` (table
+  `session_incidents`; enums `IncidentSeverity`, `IncidentStatus`).
+
+**Discovered limitations / notes**
+
+- **Webcam capture is deliberately deferred** — it requires a client that can
+  stream the camera (native agent or SEB Server) plus a media retention/consent
+  policy before any video is stored. Revisit later.
+- **Native device-check agent** — a dependency-free CLI scaffold exists
+  (`desktop/readiness-agent.mjs`); a signed GUI and webcam capture remain
+  deferred.
+- Monitoring events and incidents are indicators for human review, never
+  automatic proof of misconduct.
+
+**Status:** COMPLETE (Phase 5 core: live status, timeline, incidents, proctor
+console, device readiness — **webcam monitoring deferred, revisit later**).
+
 ---
 
 ## Phase 6 — Incident Review, Reports, and Audit
@@ -709,6 +840,29 @@ Provide useful evidence and operational reporting without automatically equating
 - Search/filtering.
 - Export options as approved.
 - Administrative audit views.
+
+### Phase 6 Implementation Results
+
+**Completed features**
+
+- **Search/filter** on the session list: `GET /api/monitoring/sessions` now
+  accepts `search` (student name/email/exam title) and `severity` (open-incident
+  severity).
+- **Incident summary** — each session carries `maxIncidentSeverity` (highest
+  severity among open incidents) for review/filtering.
+- **Reports page** (`/reports`, ADMIN/FACULTY/PROCTOR) — an incident-review table
+  with search + severity/status filters and "View report" links into the
+  per-session timeline/incidents view (Phase 5).
+- **Administrative audit views** already exist from Phase 1 (`/admin/audit`) and
+  remain the source of truth for audit events.
+
+**Discovered limitations / notes**
+
+- CSV/PDF export is deferred until an export format is approved.
+- The per-session "report" reuses the Phase 5 timeline + incidents view; there
+  is no separate printed report document yet.
+
+**Status:** COMPLETE (core slice; export deferred).
 
 ---
 
@@ -819,17 +973,24 @@ Added:
 
 # CURRENT NEXT ACTION
 
-Phases 0, 1, 2, and 3 are complete. **Do not begin Phase 4** until explicitly
-instructed.
+Phases 0, 1, 2, 3, 4, 5, and 6 are complete. **Do not begin Phase 7** until
+explicitly instructed.
 
-When Phase 4 is requested:
+Deferred items (revisit later):
+
+1. **Webcam capture** (Phase 5) — requires a native client / SEB Server plus a
+   media retention/consent policy.
+2. Signed GUI + webcam for the native device-check agent (CLI scaffold done:
+   `desktop/readiness-agent.mjs`).
+3. CSV/PDF export (Phase 6) — deferred until an export format is approved.
+4. Auto-generated incident markers from policy events (optional).
+
+When Phase 7 is requested:
 
 1. Re-read this updated specification.
-2. Use the Phase 2 course/exam model and Phase 3 launch/session flow as inputs;
-   map Canvas course/assessment identifiers to local records and add the
-   instructor enable workflow + student launch flow.
-3. Keep Canvas-specific logic isolated from the core lockdown client and the
-   rest of the platform (spec §5, §9).
-4. Store Canvas credentials/keys securely via environment variables.
-5. Update this file (Phase 4 results) before proceeding further.
+2. Add unit/integration/end-to-end tests, lockdown-bypass testing, API/security
+   testing, Canvas integration testing, client crash/recovery + network
+   interruption testing, and accessibility/usability review.
+3. Run a controlled student pilot and validate privacy/data-retention.
+4. Update this file (Phase 7 results) before proceeding further.
 

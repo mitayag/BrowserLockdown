@@ -26,3 +26,6 @@ Thumbs.db
 
 # Prisma generated client (regenerated via `prisma generate`)
 node_modules/.prisma/
+
+# Generated Safe Exam Browser configs (contain one-time launch tokens)
+*.seb

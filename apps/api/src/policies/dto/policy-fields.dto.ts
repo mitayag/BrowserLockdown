@@ -1,4 +1,4 @@
-import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, Min } from 'class-validator';
 import { ExitBehavior } from '@prisma/client';
 
 /** Lockdown/monitoring fields shared by policy presets and exam policies. */
@@ -34,4 +34,17 @@ export class PolicyFieldsDto {
   @IsOptional()
   @IsEnum(ExitBehavior)
   authorizedExitBehavior?: ExitBehavior;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  maxMonitors?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  blockExternalStorage?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  deviceCheckRequired?: boolean;
 }

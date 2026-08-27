@@ -3,6 +3,7 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import express from 'express';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/exceptions.filter';
 import { ConfigService } from './config/config.service';
@@ -14,6 +15,8 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix('api');
   app.use(helmet());
   app.use(cookieParser());
+  // Canvas LTI launches POST form-encoded bodies (id_token + state).
+  app.use(express.urlencoded({ extended: false, limit: '1mb' }));
   app.enableCors({
     origin:
       config.config.corsOrigin === '*'

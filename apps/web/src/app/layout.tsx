@@ -3,7 +3,7 @@ import { AuthProvider } from '@/lib/auth';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'BrowserLockdown — Secure Exam Platform',
+  title: 'ExamGuard — Secure Exam Platform',
   description:
     'Secure examination and remote proctoring platform integrating with Canvas LMS (LTI 1.3) and Safe Exam Browser.',
 };

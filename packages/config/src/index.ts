@@ -39,6 +39,38 @@ export interface AppConfig {
   sebAllowVm: boolean;
   /** Whether exam-session endpoints require the Safe Exam Browser headers. */
   sebEnforceHeaders: boolean;
+  /** Canvas LTI 1.3 platform configuration (Phase 4). */
+  lti: LtiConfig;
+  /** Canvas LTI 1.1 tool configuration (legacy parallel path). */
+  lti11: Lti11Config;
+  /** Canvas base URL used to build quiz/assignment launch URLs for SEB. */
+  canvasDomain: string;
+}
+
+export interface Lti11Config {
+  /** Tool consumer key registered in Canvas (non-secret identifier). */
+  consumerKey: string;
+  /** Shared secret used to verify OAuth 1.0a signatures (secret). */
+  sharedSecret: string;
+}
+
+export interface LtiConfig {
+  /** Canvas issuer identifier (e.g. `https://canvas.instructure.com`). */
+  issuer: string;
+  /** Tool client id issued by Canvas when registering the developer key. */
+  clientId: string;
+  /** Deployment id that binds this tool to a Canvas account. */
+  deploymentId: string;
+  /** Canvas OIDC third-party login endpoint. */
+  authLoginUrl: string;
+  /** Canvas OAuth2/LTI token endpoint (used for LTI Advantage services). */
+  authTokenUrl: string;
+  /** Canvas JWKS endpoint used to verify LTI id-token signatures. */
+  jwksUrl: string;
+  /** Tool private key (PEM) used to sign client assertions. */
+  privateKey: string;
+  /** Tool public key (PEM) corresponding to the private key. */
+  publicKey: string;
 }
 
 const DEFAULT_DATABASE_URL =
@@ -108,5 +140,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       env.SEB_ENFORCE_HEADERS === undefined
         ? appEnv === 'production'
         : toBoolean(env.SEB_ENFORCE_HEADERS),
+    lti: {
+      issuer: env.LTI_ISSUER ?? '',
+      clientId: env.LTI_CLIENT_ID ?? '',
+      deploymentId: env.LTI_DEPLOYMENT_ID ?? '',
+      authLoginUrl: env.LTI_AUTH_LOGIN_URL ?? '',
+      authTokenUrl: env.LTI_AUTH_TOKEN_URL ?? '',
+      jwksUrl: env.LTI_JWKS_URL ?? '',
+      privateKey: env.APP_PRIVATE_KEY ?? '',
+      publicKey: env.APP_PUBLIC_KEY ?? '',
+    },
+    lti11: {
+      consumerKey: env.LTI11_CONSUMER_KEY ?? '',
+      sharedSecret: env.LTI11_SHARED_SECRET ?? '',
+    },
+    canvasDomain: (env.CANVAS_DOMAIN ?? '').replace(/\/+$/, ''),
   };
 }

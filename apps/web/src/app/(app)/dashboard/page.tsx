@@ -31,7 +31,7 @@ function NonAdminWelcome({ role }: { role: UserRole }) {
     <Card>
       <CardContent className="pt-5">
         <h2 className="text-lg font-semibold text-slate-900">
-          Welcome to BrowserLockdown
+          Welcome to ExamGuard
         </h2>
         <p className="mt-2 max-w-2xl text-sm text-slate-600">
           You are signed in as a {ROLE_LABELS[role].toLowerCase()}. Course and

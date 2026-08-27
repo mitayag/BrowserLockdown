@@ -32,6 +32,27 @@ This is a security-sensitive application. Security is the top priority
   is verified on session endpoints, and a strict session state machine
   (`PENDING → STARTED → SUBMITTED/ABORTED`). SEB header enforcement is on in
   production and bypassed only in development.
+- **LTI 1.3 launch validation** (Phase 4) — Canvas id tokens are RS256-verified
+  against the Canvas JWKS with issuer, audience, deployment-id, expiry, and
+  nonce checks; nonces and OIDC login states are single-use and stored in the
+  database. Launch/login endpoints return 503 (not configured) or 4xx (invalid)
+  and never log or store LTI secrets. LTI-issued sessions use the same
+  httpOnly/CSRF cookie model as password sign-in.
+- **LTI 1.1 launch validation** (legacy path) — the OAuth 1.0a HMAC-SHA1
+  signature is verified against the configured shared secret, with a timestamp
+  skew window and single-use nonce replay protection. The shared secret is
+  env-only and never logged or stored; a wrong/expired/replayed signature
+  returns 4xx.
+- **Device-readiness gate** — when an exam policy opts in
+  (`deviceCheckRequired`), the launch endpoint requires a recent compliant
+  device report (`monitorCount ≤ maxMonitors`, no removable storage when
+  `blockExternalStorage`), enforced server-side. Reports are audited and never
+  used as automatic proof of misconduct; actual device detection is a native
+  agent, so the server never fabricates client state.
+- **Monitoring access control** (Phase 5) — monitoring endpoints are restricted
+  to ADMIN/FACULTY/PROCTOR and faculty are scoped to their assigned courses;
+  incident actions are audited. Monitoring events/incidents are indicators for
+  human review, never automatic proof of misconduct.
 - **Bootstrap administrator** — created only when no admin exists, from
   environment variables; production requires explicit credentials.
 - **Containers run as non-root** (`USER node`) in the `api`, `web`, and `worker`
@@ -45,7 +66,8 @@ This is a security-sensitive application. Security is the top priority
 
 ## Planned (later phases)
 
-- LTI 1.3 JWT/nonce/state validation (Phase 4)
+- LTI Advantage (Names & Roles, Line Items/AGS) client-assertion signing
+  (deferred from Phase 4)
 - Signed playback URLs and private buckets (Phase 5/6)
 - Threat modeling, dependency scanning, and authorization/upload/replay tests
   (Phase 7)

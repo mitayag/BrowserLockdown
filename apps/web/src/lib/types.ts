@@ -29,13 +29,25 @@ export interface AuthSessionResponse {
   csrfToken: string;
 }
 
-export type AuditCategory = 'AUTH' | 'USER' | 'SETTINGS' | 'SYSTEM';
+export type AuditCategory =
+  | 'AUTH'
+  | 'USER'
+  | 'SETTINGS'
+  | 'SYSTEM'
+  | 'COURSE'
+  | 'EXAM'
+  | 'POLICY'
+  | 'INTEGRATION';
 
 export const AUDIT_CATEGORIES: AuditCategory[] = [
   'AUTH',
   'USER',
   'SETTINGS',
   'SYSTEM',
+  'COURSE',
+  'EXAM',
+  'POLICY',
+  'INTEGRATION',
 ];
 
 export interface AuditLogEntry {
@@ -114,6 +126,9 @@ export interface PolicyFields {
   webcamRequired: boolean;
   monitoringEnabled: boolean;
   authorizedExitBehavior: ExitBehavior;
+  maxMonitors: number;
+  blockExternalStorage: boolean;
+  deviceCheckRequired: boolean;
 }
 
 export interface ExamPolicy extends PolicyFields {
@@ -165,6 +180,8 @@ export interface ExamSummary {
   endsAt: string | null;
   durationMinutes: number | null;
   policyName: string | null;
+  canvasUrl: string | null;
+  deviceCheckRequired: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -203,6 +220,17 @@ export const EXAM_SESSION_STATUS_LABELS: Record<ExamSessionStatus, string> = {
   ABORTED: 'Aborted',
 };
 
+export const SESSION_EVENT_TYPES = [
+  'HEARTBEAT',
+  'FOCUS_LOST',
+  'EXIT_ATTEMPT',
+  'ERROR',
+  'SUBMITTED',
+  'POLICY_FETCH',
+  'OTHER',
+] as const;
+export type SessionEventType = (typeof SESSION_EVENT_TYPES)[number];
+
 export interface ExamSessionSummary {
   id: string;
   examId: string;
@@ -234,5 +262,130 @@ export interface ExamLaunchResult {
   token: string;
   startUrl: string;
   sebConfig: string;
+}
+
+// ---------------------------------------------------------------------------
+// Canvas LTI 1.3 integration (Phase 4)
+// ---------------------------------------------------------------------------
+
+export interface ToolPublicJwk {
+  kty: string;
+  n: string;
+  e: string;
+  kid: string;
+  alg: string;
+  use: string;
+}
+
+export interface LtiConfigStatus {
+  configured: boolean;
+  issuer: string | null;
+  clientIdPresent: boolean;
+  deploymentId: string | null;
+  authLoginUrl: string | null;
+  authTokenUrl: string | null;
+  jwksUrl: string | null;
+  hasPrivateKey: boolean;
+  hasPublicKey: boolean;
+  missing: string[];
+  loginUrl: string;
+  launchUrl: string;
+  toolPublicJwk: ToolPublicJwk | null;
+}
+
+export interface Lti11ConfigStatus {
+  configured: boolean;
+  consumerKey: string | null;
+  hasSharedSecret: boolean;
+  launchUrl: string;
+  missing: string[];
+}
+
+export interface CanvasExamContext {
+  id: string;
+  title: string;
+  courseCode: string;
+  courseTitle: string;
+  status: ExamStatus;
+  canvasCourseId: string | null;
+  canvasAssignmentId: string | null;
+  ltiResourceLinkId: string | null;
+  canvasUrl: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Monitoring and incident review (Phase 5)
+// ---------------------------------------------------------------------------
+
+export const INCIDENT_SEVERITIES = ['INFO', 'WARNING', 'CRITICAL'] as const;
+export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number];
+
+export const INCIDENT_SEVERITY_LABELS: Record<IncidentSeverity, string> = {
+  INFO: 'Info',
+  WARNING: 'Warning',
+  CRITICAL: 'Critical',
+};
+
+export const INCIDENT_STATUSES = ['OPEN', 'REVIEWED', 'RESOLVED'] as const;
+export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
+
+export const INCIDENT_STATUS_LABELS: Record<IncidentStatus, string> = {
+  OPEN: 'Open',
+  REVIEWED: 'Reviewed',
+  RESOLVED: 'Resolved',
+};
+
+export type SessionEventCategory = 'TECHNICAL' | 'POLICY' | 'SYSTEM';
+
+export interface SessionTimelineEvent {
+  id: string;
+  type: SessionEventType;
+  category: SessionEventCategory;
+  message: string | null;
+  occurredAt: string;
+}
+
+export type SessionConnectivity =
+  | 'connected'
+  | 'stale'
+  | 'ended'
+  | 'no_monitoring';
+
+export interface MonitoringSessionSummary {
+  id: string;
+  examId: string;
+  examTitle: string;
+  courseCode: string;
+  courseTitle: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  status: ExamSessionStatus;
+  startedAt: string | null;
+  endedAt: string | null;
+  lastHeartbeatAt: string | null;
+  connectivity: SessionConnectivity;
+  eventCount: number;
+  incidentCount: number;
+  openIncidentCount: number;
+  maxIncidentSeverity: IncidentSeverity | null;
+}
+
+export interface SessionIncident {
+  id: string;
+  sessionId: string;
+  authorId: string | null;
+  authorName: string | null;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  category: string;
+  note: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface MonitoringSessionDetail extends MonitoringSessionSummary {
+  events: SessionTimelineEvent[];
+  incidents: SessionIncident[];
 }
 

@@ -30,6 +30,8 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'Exams',
     items: [
       { href: '/student/exams', label: 'Available Exams', roles: ['STUDENT'] },
+      { href: '/monitoring', label: 'Monitoring', roles: ['ADMIN', 'FACULTY', 'PROCTOR'] },
+      { href: '/reports', label: 'Reports', roles: ['ADMIN', 'FACULTY', 'PROCTOR'] },
     ],
   },
   {
@@ -41,30 +43,8 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: '/admin/users', label: 'Users', roles: ['ADMIN'] },
       { href: '/admin/settings', label: 'Settings', roles: ['ADMIN'] },
+      { href: '/admin/canvas', label: 'Canvas Integration', roles: ['ADMIN'] },
       { href: '/admin/audit', label: 'Audit Log', roles: ['ADMIN'] },
-    ],
-  },
-  {
-    title: 'Coming soon',
-    items: [
-      {
-        href: '#',
-        label: 'Monitoring',
-        roles: ['ADMIN', 'FACULTY', 'PROCTOR'],
-        disabled: true,
-      },
-      {
-        href: '#',
-        label: 'Reports',
-        roles: ['ADMIN', 'FACULTY'],
-        disabled: true,
-      },
-      {
-        href: '#',
-        label: 'Canvas Integration',
-        roles: ['ADMIN'],
-        disabled: true,
-      },
     ],
   },
 ];

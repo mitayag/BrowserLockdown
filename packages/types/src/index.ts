@@ -73,6 +73,7 @@ export const AUDIT_CATEGORIES = [
   'COURSE',
   'EXAM',
   'POLICY',
+  'INTEGRATION',
 ] as const;
 
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
@@ -172,6 +173,12 @@ export interface PolicyFields {
   webcamRequired: boolean;
   monitoringEnabled: boolean;
   authorizedExitBehavior: ExitBehavior;
+  /** Maximum number of displays allowed (device readiness). */
+  maxMonitors: number;
+  /** Whether removable storage devices are forbidden (device readiness). */
+  blockExternalStorage: boolean;
+  /** Whether a pre-exam device-readiness report is required before launch. */
+  deviceCheckRequired: boolean;
 }
 
 export const DEFAULT_POLICY_FIELDS: PolicyFields = {
@@ -183,6 +190,9 @@ export const DEFAULT_POLICY_FIELDS: PolicyFields = {
   webcamRequired: false,
   monitoringEnabled: false,
   authorizedExitBehavior: 'SUBMIT',
+  maxMonitors: 1,
+  blockExternalStorage: false,
+  deviceCheckRequired: false,
 };
 
 export interface ExamPolicy extends PolicyFields {
@@ -228,6 +238,10 @@ export interface ExamSummary {
   endsAt: string | null;
   durationMinutes: number | null;
   policyName: string | null;
+  /** Canvas quiz/assignment URL Safe Exam Browser opens when set. */
+  canvasUrl: string | null;
+  /** Whether a pre-exam device check is required before launch. */
+  deviceCheckRequired: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -320,4 +334,162 @@ export interface ExamLaunchResult {
   token: string;
   startUrl: string;
   sebConfig: string;
+}
+
+// ---------------------------------------------------------------------------
+// Canvas LTI 1.3 integration (Phase 4)
+// ---------------------------------------------------------------------------
+
+/** A tool public key exposed as a JWK so Canvas can verify our signatures. */
+export interface ToolPublicJwk {
+  kty: string;
+  n: string;
+  e: string;
+  kid: string;
+  alg: string;
+  use: string;
+}
+
+/**
+ * Non-secret Canvas integration status shown on the admin page. Secrets are
+ * never included; only presence flags and the tool's public key are returned.
+ */
+export interface LtiConfigStatus {
+  configured: boolean;
+  issuer: string | null;
+  clientIdPresent: boolean;
+  deploymentId: string | null;
+  authLoginUrl: string | null;
+  authTokenUrl: string | null;
+  jwksUrl: string | null;
+  hasPrivateKey: boolean;
+  hasPublicKey: boolean;
+  missing: string[];
+  loginUrl: string;
+  launchUrl: string;
+  toolPublicJwk: ToolPublicJwk | null;
+}
+
+/**
+ * Non-secret Canvas LTI 1.1 (legacy) status. The shared secret is never
+ * returned; only the consumer key (an identifier) and launch URL are shown.
+ */
+export interface Lti11ConfigStatus {
+  configured: boolean;
+  consumerKey: string | null;
+  hasSharedSecret: boolean;
+  launchUrl: string;
+  missing: string[];
+}
+
+/**
+ * Minimal Canvas-linked exam context returned to the LTI redirect landing page
+ * (accessible to the user that just launched, in the role they hold).
+ */
+export interface CanvasExamContext {
+  id: string;
+  title: string;
+  courseCode: string;
+  courseTitle: string;
+  status: ExamStatus;
+  canvasCourseId: string | null;
+  canvasAssignmentId: string | null;
+  ltiResourceLinkId: string | null;
+  canvasUrl: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Device readiness (pre-exam check)
+// ---------------------------------------------------------------------------
+
+/** Device-readiness report submitted before launch by the native agent. */
+export interface DeviceReadinessInput {
+  monitorCount: number;
+  removableStorageDetected: boolean;
+}
+
+/** Server verdict for a device-readiness report against an exam policy. */
+export interface ReadinessCheckResult {
+  compliant: boolean;
+  issues: PublishValidationIssue[];
+}
+
+// ---------------------------------------------------------------------------
+// Monitoring and incident review (Phase 5)
+// ---------------------------------------------------------------------------
+
+export const INCIDENT_SEVERITIES = ['INFO', 'WARNING', 'CRITICAL'] as const;
+
+export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number];
+
+export const INCIDENT_SEVERITY_LABELS: Record<IncidentSeverity, string> = {
+  INFO: 'Info',
+  WARNING: 'Warning',
+  CRITICAL: 'Critical',
+};
+
+export const INCIDENT_STATUSES = ['OPEN', 'REVIEWED', 'RESOLVED'] as const;
+
+export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
+
+export const INCIDENT_STATUS_LABELS: Record<IncidentStatus, string> = {
+  OPEN: 'Open',
+  REVIEWED: 'Reviewed',
+  RESOLVED: 'Resolved',
+};
+
+/** Event classification for the review timeline. */
+export type SessionEventCategory = 'TECHNICAL' | 'POLICY' | 'SYSTEM';
+
+export interface SessionTimelineEvent {
+  id: string;
+  type: SessionEventType;
+  category: SessionEventCategory;
+  message: string | null;
+  occurredAt: string;
+}
+
+export type SessionConnectivity =
+  | 'connected'
+  | 'stale'
+  | 'ended'
+  | 'no_monitoring';
+
+export interface MonitoringSessionSummary {
+  id: string;
+  examId: string;
+  examTitle: string;
+  courseCode: string;
+  courseTitle: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  status: ExamSessionStatus;
+  startedAt: string | null;
+  endedAt: string | null;
+  lastHeartbeatAt: string | null;
+  connectivity: SessionConnectivity;
+  eventCount: number;
+  incidentCount: number;
+  openIncidentCount: number;
+  /** Highest severity among open incidents (for filtering/reporting). */
+  maxIncidentSeverity: IncidentSeverity | null;
+}
+
+export interface SessionIncident {
+  id: string;
+  sessionId: string;
+  authorId: string | null;
+  authorName: string | null;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  category: string;
+  note: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface MonitoringSessionDetail extends MonitoringSessionSummary {
+  events: SessionTimelineEvent[];
+  incidents: SessionIncident[];
 }

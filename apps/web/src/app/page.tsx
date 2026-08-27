@@ -10,7 +10,7 @@ export default function HomePage(): React.ReactElement {
         Secure examination and remote proctoring for the institution
       </h1>
       <p className="mt-3 max-w-xl text-slate-600">
-        BrowserLockdown integrates with Canvas LMS and Safe Exam Browser to
+        ExamGuard integrates with Canvas LMS and Safe Exam Browser to
         deliver protected assessments with monitoring and review.
       </p>
 

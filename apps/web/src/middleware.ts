@@ -9,6 +9,9 @@ const PROTECTED_PREFIXES = [
   '/exams',
   '/policies',
   '/student',
+  '/canvas',
+  '/monitoring',
+  '/reports',
 ];
 
 function isProtected(pathname: string): boolean {
@@ -51,6 +54,9 @@ export const config = {
     '/exams/:path*',
     '/policies/:path*',
     '/student/:path*',
+    '/canvas/:path*',
+    '/monitoring/:path*',
+    '/reports/:path*',
     '/login',
   ],
 };

@@ -28,7 +28,8 @@ type ControlKey =
   | 'restrictApplicationSwitching'
   | 'restrictScreenCapture'
   | 'webcamRequired'
-  | 'monitoringEnabled';
+  | 'monitoringEnabled'
+  | 'deviceCheckRequired';
 
 const CONTROL_LABELS: { key: ControlKey; label: string }[] = [
   { key: 'restrictCopyPaste', label: 'Copy/paste' },
@@ -38,6 +39,7 @@ const CONTROL_LABELS: { key: ControlKey; label: string }[] = [
   { key: 'restrictScreenCapture', label: 'Screen capture' },
   { key: 'webcamRequired', label: 'Webcam' },
   { key: 'monitoringEnabled', label: 'Monitoring' },
+  { key: 'deviceCheckRequired', label: 'Device check' },
 ];
 
 function enabledControls(policy: ExamPolicy): string[] {
@@ -91,6 +93,9 @@ export default function PoliciesPage() {
       webcamRequired: policy.webcamRequired,
       monitoringEnabled: policy.monitoringEnabled,
       authorizedExitBehavior: policy.authorizedExitBehavior,
+      maxMonitors: policy.maxMonitors,
+      blockExternalStorage: policy.blockExternalStorage,
+      deviceCheckRequired: policy.deviceCheckRequired,
     };
     try {
       if (mode === 'create') {
@@ -138,6 +143,9 @@ export default function PoliciesPage() {
       webcamRequired: preset.webcamRequired,
       monitoringEnabled: preset.monitoringEnabled,
       authorizedExitBehavior: preset.authorizedExitBehavior,
+      maxMonitors: preset.maxMonitors,
+      blockExternalStorage: preset.blockExternalStorage,
+      deviceCheckRequired: preset.deviceCheckRequired,
     };
   }
 

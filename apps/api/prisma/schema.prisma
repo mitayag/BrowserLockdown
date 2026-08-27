@@ -37,6 +37,7 @@ enum AuditCategory {
   COURSE
   EXAM
   POLICY
+  INTEGRATION
 }
 
 enum ExamStatus {
@@ -68,6 +69,18 @@ enum SessionEventType {
   OTHER
 }
 
+enum IncidentSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum IncidentStatus {
+  OPEN
+  REVIEWED
+  RESOLVED
+}
+
 // ---------------------------------------------------------------------------
 // Identity
 // ---------------------------------------------------------------------------
@@ -79,6 +92,8 @@ model User {
   passwordHash String
   role         UserRole @default(STUDENT)
   isActive     Boolean  @default(true)
+  // Canvas LTI `sub` claim; links this account to a Canvas user (Phase 4).
+  ltiSubject   String?  @unique
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -86,7 +101,10 @@ model User {
   auditLogs          AuditLog[]
   settingsChanged    AppSetting[] @relation("SettingUpdater")
   courseInstructors  CourseInstructor[]
+  courseEnrollments  CourseEnrollment[]
   examSessions       ExamSession[]
+  deviceReadiness    DeviceReadiness[]
+  authoredIncidents  SessionIncident[] @relation("IncidentAuthor")
 
   @@map("users")
 }
@@ -155,10 +173,13 @@ model Course {
   description String?
   term        String?
   isActive    Boolean  @default(true)
+  // Canvas course id (`context.id` LTI claim); links a Canvas course (Phase 4).
+  canvasCourseId String? @unique
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   instructors CourseInstructor[]
+  enrollments CourseEnrollment[]
   exams       Exam[]
 
   @@map("courses")
@@ -177,6 +198,21 @@ model CourseInstructor {
   @@map("course_instructors")
 }
 
+// Student enrollment scoping (Phase 4). Populated from Canvas LTI launches;
+// the platform only stores the course↔student identifier pair.
+model CourseEnrollment {
+  id        String   @id @default(cuid())
+  courseId  String
+  userId    String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([courseId, userId])
+  @@index([userId])
+  @@map("course_enrollments")
+}
+
 // ---------------------------------------------------------------------------
 // Exams and lockdown policies (Phase 2)
 // ---------------------------------------------------------------------------
@@ -193,10 +229,17 @@ model Exam {
   startsAt        DateTime?
   endsAt          DateTime?
   durationMinutes Int?
+  // Canvas LTI resource-link id; links a Canvas assignment/quiz (Phase 4).
+  ltiResourceLinkId String?    @unique
+  // Best-effort Canvas assignment id (from custom claims) when provided.
+  canvasAssignmentId String?
+  // Canvas quiz/assignment URL Safe Exam Browser opens when set (Phase 5).
+  canvasUrl String?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
   sessions ExamSession[]
+  deviceReadiness DeviceReadiness[]
 
   @@index([courseId])
   @@index([status])
@@ -216,6 +259,12 @@ model ExamPolicy {
   webcamRequired               Boolean      @default(false)
   monitoringEnabled            Boolean      @default(false)
   authorizedExitBehavior       ExitBehavior @default(SUBMIT)
+  // Pre-exam device readiness (Phase 5 feature): maximum allowed display
+  // count, whether removable storage is forbidden, and whether the exam
+  // requires a device-readiness report before launch.
+  maxMonitors                  Int          @default(1)
+  blockExternalStorage         Boolean      @default(false)
+  deviceCheckRequired          Boolean      @default(false)
   createdAt                    DateTime     @default(now())
   updatedAt                    DateTime     @updatedAt
 
@@ -248,6 +297,7 @@ model ExamSession {
   updatedAt       DateTime          @updatedAt
 
   events SessionEvent[]
+  incidents SessionIncident[]
 
   @@index([examId])
   @@index([studentId])
@@ -265,4 +315,90 @@ model SessionEvent {
 
   @@index([sessionId, occurredAt])
   @@map("session_events")
+}
+
+// ---------------------------------------------------------------------------
+// Monitoring and incident review (Phase 5)
+// ---------------------------------------------------------------------------
+
+// A proctor/faculty-authored incident marker attached to an exam session.
+// Severity and status drive the review workflow; incidents are indicators for
+// human review, never automatic proof of misconduct.
+model SessionIncident {
+  id         String           @id @default(cuid())
+  sessionId  String
+  session    ExamSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  authorId   String?
+  author     User?            @relation("IncidentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  severity   IncidentSeverity @default(WARNING)
+  status     IncidentStatus   @default(OPEN)
+  category   String
+  note       String?
+  createdAt  DateTime         @default(now())
+  resolvedAt DateTime?
+
+  @@index([sessionId, createdAt])
+  @@map("session_incidents")
+}
+
+// ---------------------------------------------------------------------------
+// Canvas LTI 1.3 integration (Phase 4)
+// ---------------------------------------------------------------------------
+
+// Short-lived OIDC login state: binds the `state` we emit to the nonce and
+// target link we must honour when Canvas returns the launch request.
+model LtiLoginState {
+  state         String   @id
+  nonce         String
+  targetLinkUri String
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("lti_login_states")
+}
+
+// Replay protection: a nonce may only ever be used for a single launch.
+model LtiNonce {
+  nonce     String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("lti_nonces")
+}
+
+// ---------------------------------------------------------------------------
+// Device readiness (pre-exam check)
+// ---------------------------------------------------------------------------
+
+// A device-readiness report submitted before launch (e.g. by the native
+// readiness agent): monitor count and removable-storage detection. The exam
+// launch gate reads the most recent compliant report for the student+exam.
+model DeviceReadiness {
+  id                       String   @id @default(cuid())
+  studentId                String
+  student                  User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examId                   String
+  exam                     Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  monitorCount             Int
+  removableStorageDetected Boolean
+  createdAt                DateTime @default(now())
+
+  @@index([studentId, examId])
+  @@index([createdAt])
+  @@map("device_readiness")
+}
+
+// A short-lived one-time token handed to the native readiness agent so it can
+// report without the student's password (single-use).
+model ReadinessToken {
+  tokenHash String   @id
+  studentId String
+  examId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("readiness_tokens")
 }

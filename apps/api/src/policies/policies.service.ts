@@ -25,6 +25,9 @@ type PolicyFieldData = Pick<
   | 'webcamRequired'
   | 'monitoringEnabled'
   | 'authorizedExitBehavior'
+  | 'maxMonitors'
+  | 'blockExternalStorage'
+  | 'deviceCheckRequired'
 >;
 
 @Injectable()
@@ -180,6 +183,15 @@ export class PoliciesService {
     }
     if (dto.authorizedExitBehavior !== undefined) {
       data.authorizedExitBehavior = dto.authorizedExitBehavior;
+    }
+    if (dto.maxMonitors !== undefined) {
+      data.maxMonitors = dto.maxMonitors;
+    }
+    if (dto.blockExternalStorage !== undefined) {
+      data.blockExternalStorage = dto.blockExternalStorage;
+    }
+    if (dto.deviceCheckRequired !== undefined) {
+      data.deviceCheckRequired = dto.deviceCheckRequired;
     }
     return data;
   }

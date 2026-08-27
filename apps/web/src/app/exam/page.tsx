@@ -156,7 +156,7 @@ function ExamScreen() {
         <div className="flex items-center gap-2.5">
           <LogoMark />
           <div className="leading-tight">
-            <p className="text-sm font-semibold text-slate-900">BrowserLockdown</p>
+            <p className="text-sm font-semibold text-slate-900">ExamGuard</p>
             <p className="text-[11px] font-medium uppercase tracking-widest text-gold-dark">
               Secure Exam
             </p>

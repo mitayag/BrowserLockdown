@@ -81,6 +81,9 @@ export function toPolicy(row: ExamPolicy): ExamPolicyDto {
     webcamRequired: row.webcamRequired,
     monitoringEnabled: row.monitoringEnabled,
     authorizedExitBehavior: row.authorizedExitBehavior,
+    maxMonitors: row.maxMonitors,
+    blockExternalStorage: row.blockExternalStorage,
+    deviceCheckRequired: row.deviceCheckRequired,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -137,6 +140,8 @@ export function toExamSummary(row: ExamWithRelations): ExamSummary {
     endsAt: row.endsAt?.toISOString() ?? null,
     durationMinutes: row.durationMinutes,
     policyName: row.policy?.name ?? null,
+    canvasUrl: row.canvasUrl,
+    deviceCheckRequired: row.policy?.deviceCheckRequired ?? false,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -147,6 +152,7 @@ export function toExamDetail(row: ExamWithRelations): ExamDetail {
     ...toExamSummary(row),
     description: row.description,
     policy: row.policy ? toPolicy(row.policy) : null,
+    canvasUrl: row.canvasUrl,
   };
 }
 

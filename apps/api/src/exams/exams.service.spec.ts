@@ -1,5 +1,7 @@
+import { BadRequestException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { CourseAccessService } from '../courses/course-access.service';
+import { EnrollmentService } from '../courses/enrollment.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ExamsService } from './exams.service';
 
@@ -29,6 +31,9 @@ function makePolicy(overrides: Record<string, any> = {}) {
     webcamRequired: false,
     monitoringEnabled: false,
     authorizedExitBehavior: 'SUBMIT',
+    maxMonitors: 1,
+    blockExternalStorage: false,
+    deviceCheckRequired: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -68,6 +73,7 @@ describe('ExamsService', () => {
   };
   let audit: { record: jest.Mock };
   let access: { assertCanManage: jest.Mock; visibleCourseIds: jest.Mock };
+  let enrollments: { enrolledCourseIds: jest.Mock };
   let service: ExamsService;
 
   beforeEach(() => {
@@ -86,10 +92,12 @@ describe('ExamsService', () => {
       assertCanManage: jest.fn().mockResolvedValue(undefined),
       visibleCourseIds: jest.fn().mockResolvedValue(['c1']),
     };
+    enrollments = { enrolledCourseIds: jest.fn().mockResolvedValue(undefined) };
     service = new ExamsService(
       prisma as unknown as PrismaService,
       audit as unknown as AuditService,
       access as unknown as CourseAccessService,
+      enrollments as unknown as EnrollmentService,
     );
   });
 
@@ -209,5 +217,111 @@ describe('ExamsService', () => {
     expect(prisma.exam.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ courseId: { in: ['c1'] } }) }),
     );
+  });
+
+  it('scopes available exams to the student enrolled courses', async () => {
+    enrollments.enrolledCourseIds.mockResolvedValue(['c1']);
+    prisma.exam.findMany.mockResolvedValue([]);
+
+    await service.listAvailable({ ...actor, role: 'STUDENT', id: 'student-1' });
+
+    expect(prisma.exam.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ courseId: { in: ['c1'] } }),
+      }),
+    );
+  });
+
+  it('allows a legacy (unenrolled) student to launch any published exam', async () => {
+    enrollments.enrolledCourseIds.mockResolvedValue(undefined);
+
+    await expect(
+      service.canStudentLaunch({ ...actor, role: 'STUDENT', id: 'student-1' }, 'c9'),
+    ).resolves.toBe(true);
+  });
+
+  it('blocks a Canvas-provisioned student from launching an unenrolled course', async () => {
+    enrollments.enrolledCourseIds.mockResolvedValue(['c1']);
+
+    await expect(
+      service.canStudentLaunch({ ...actor, role: 'STUDENT', id: 'student-1' }, 'c9'),
+    ).resolves.toBe(false);
+  });
+
+  it('blocks publishing with an invalid max monitor count', async () => {
+    prisma.exam.findUnique.mockResolvedValue(
+      makeExam({ policy: { maxMonitors: 0 } }),
+    );
+
+    const result = await service.publish(actor, 'e1', actor, meta);
+
+    expect(result.valid).toBe(false);
+    expect(result.issues.map((issue) => issue.code)).toContain('max_monitors_invalid');
+  });
+
+  it('blocks publishing external-storage blocking without a device check', async () => {
+    prisma.exam.findUnique.mockResolvedValue(
+      makeExam({ policy: { blockExternalStorage: true, deviceCheckRequired: false } }),
+    );
+
+    const result = await service.publish(actor, 'e1', actor, meta);
+
+    expect(result.valid).toBe(false);
+    expect(result.issues.map((issue) => issue.code)).toContain(
+      'external_storage_requires_device_check',
+    );
+  });
+
+  it('publishes a device-check exam as a valid control', async () => {
+    prisma.exam.findUnique.mockResolvedValue(
+      makeExam({
+        policy: {
+          restrictCopyPaste: false,
+          restrictPrinting: false,
+          restrictExternalNavigation: false,
+          restrictApplicationSwitching: false,
+          restrictScreenCapture: false,
+          webcamRequired: false,
+          monitoringEnabled: false,
+          authorizedExitBehavior: 'ALLOW',
+          deviceCheckRequired: true,
+          blockExternalStorage: true,
+        },
+      }),
+    );
+    prisma.exam.update.mockResolvedValue({});
+
+    const result = await service.publish(actor, 'e1', actor, meta);
+
+    expect(result.valid).toBe(true);
+  });
+
+  it('persists a Canvas quiz URL when provided', async () => {
+    const canvasUrl = 'https://hau.instructure.com/courses/1/assignments/2';
+    prisma.exam.create.mockResolvedValue(makeExam({ canvasUrl }));
+
+    await service.create(
+      actor,
+      { courseId: 'c1', title: 'Quiz', canvasUrl },
+      actor,
+      meta,
+    );
+
+    expect(prisma.exam.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ canvasUrl }),
+      }),
+    );
+  });
+
+  it('rejects a Canvas URL without a protocol', async () => {
+    await expect(
+      service.create(
+        actor,
+        { courseId: 'c1', title: 'Quiz', canvasUrl: 'canvas.instructure.com/x' },
+        actor,
+        meta,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

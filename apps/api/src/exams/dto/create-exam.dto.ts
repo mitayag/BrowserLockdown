@@ -40,6 +40,11 @@ export class CreateExamDto {
   durationMinutes?: number;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  canvasUrl?: string;
+
+  @IsOptional()
   @ValidateNested()
   @Type(() => ExamPolicyInputDto)
   policy?: ExamPolicyInputDto;

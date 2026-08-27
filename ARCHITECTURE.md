@@ -71,6 +71,69 @@ document is updated as phases are implemented.
 - **SEB header verification** — `X-SafeExamBrowser-ConfigKeyHash` is checked
   against the issued key hash (enforced in production; bypassed in development).
 
+### Canvas LMS integration (Phase 4)
+
+- **LTI 1.3** — the platform acts as an LTI tool. Canvas sends users through an
+  OIDC third-party login (`GET /api/lti/login`) and then posts the launch
+  (`POST /api/lti/launch`). Id tokens are RS256-verified against the Canvas
+  JWKS using Node's built-in crypto; nonce/state are single-use and stored in
+  `lti_login_states`/`lti_nonces`.
+- **Canvas→local mapping** — launches map Canvas identifiers onto local records:
+  `User.ltiSubject`, `Course.canvasCourseId`, and `Exam.ltiResourceLinkId` /
+  `Exam.canvasAssignmentId`. Missing users/courses/exams are auto-provisioned.
+- **Instructor workflow** — an instructor launch signs the user in, assigns them
+  to the mapped course (`course_instructors`), and lands them on the exam page
+  to configure/publish the policy.
+- **Student workflow & enrollment** — a student launch records
+  `course_enrollments` and lands on `/canvas` to download the SEB config.
+  Enrollment scopes `GET /exams/available` and `POST /exams/:id/launch`
+  (students with no enrollments keep the Phase 3 fallback).
+- **SEB opens the Canvas quiz** — when an exam has a `canvasUrl` (built from
+  `CANVAS_DOMAIN` + course id + assignment id at launch), the generated SEB
+  config starts at that URL and the session starts immediately; otherwise the
+  tokenized `/exam` page is used as the fallback.
+- **Isolation** — all Canvas/LTI logic lives in `apps/api/src/lti/`; the core
+  lockdown client and SEB flow are unchanged. Configuration is env-only; the
+  database stores identifiers/nonces, never secrets.
+- **LTI 1.1 (legacy)** — a parallel path (`apps/api/src/lti11/`) verifies the
+  OAuth 1.0a HMAC-SHA1 launch signature and then reuses the same
+  provisioning/session flow (`LtiService.completeLaunch` + public mapping
+  methods). Kept for institutions that have not enabled LTI 1.3.
+
+### Device readiness (pre-exam check)
+
+- **Policy** — `exam_policies` gains `maxMonitors` (default 1),
+  `blockExternalStorage` (default false), and `deviceCheckRequired` (default
+  false, the opt-in gate).
+- **Protocol** — `POST /exams/:id/readiness` stores a device report
+  (`monitorCount`, `removableStorageDetected`) in `device_readiness` and returns
+  the server verdict.
+- **Launch gate** — when `deviceCheckRequired` is set, `POST /exams/:id/launch`
+  requires a recent compliant report (5-minute TTL) before issuing the SEB
+  config; violations return 400/403 and are audited (`session.readiness`).
+- **Detection is native** — the report is produced by a follow-up native agent
+  (Windows/macOS); the server never fabricates device state.
+
+### Monitoring and proctor console (Phase 5)
+
+- **Live status** — the monitoring API derives connectivity from session state
+  and heartbeat recency (connected / stale / ended / no-monitoring for
+  Canvas-launched SEB sessions that don't heartbeat).
+- **Timeline** — `session_events` are surfaced with a category (POLICY /
+  TECHNICAL / SYSTEM) so reviewers can tell technical issues from policy
+  signals.
+- **Incidents** — `session_incidents` are proctor/faculty-authored markers
+  (severity + status + category + note) with an OPEN → REVIEWED → RESOLVED
+  workflow; indicators for human review, never automatic proof of misconduct.
+- **RBAC** — ADMIN/PROCTOR see all sessions; FACULTY are scoped to their
+  assigned courses.
+- **Webcam capture is deferred** — it needs a client that can stream the camera
+  (native agent / SEB Server); the server treats webcam as a policy/readiness
+  signal only.
+- **Native readiness agent** — a dependency-free CLI (`desktop/readiness-agent.mjs`)
+  detects monitor count + removable storage on the student's machine and reports
+  to the readiness endpoint; it refuses to report when detection is unreliable.
+
 ## Shared packages
 
 - `@sep/types` — shared TypeScript types
@@ -98,7 +161,7 @@ Phase numbering follows the project specification:
 
 - **Phase 2** — Courses, Exams, and Lockdown Policy Configuration
 - **Phase 3** — Secure Desktop Client Prototype (Safe Exam Browser configuration)
-- **Phase 4** — Canvas LMS Integration (LTI 1.3)
+- **Phase 4** — Canvas LMS Integration (LTI 1.3) ✅
 - **Phase 5** — Monitoring and Proctor Console
 - **Phase 6** — Incident Review, Reports, and Audit
 - **Phase 7** — Hardening, Testing, and Controlled Pilot
