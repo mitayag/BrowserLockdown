@@ -91,6 +91,13 @@ export class SebService {
       enableSebBrowser: true,
       allowPreferencesWindow: false,
       allowVirtualMachine: this.config.config.sebAllowVm,
+      // Relax SEB's built-in display restriction. In VMs SEB often detects "0
+      // displays" and refuses to start; the platform's own device-check agent
+      // enforces the monitor limit, so SEB does not need to.
+      allowDisplayMirroring: true,
+      allowedDisplaysMaxNumber: 20,
+      allowedDisplayBuiltin: 0,
+      allowedDisplayExternal: 0,
       // Lockdown mapping (best-effort; validate against installed SEB).
       enablePrintScreen: !(policy?.restrictScreenCapture ?? false),
       allowDownUploads: false,
